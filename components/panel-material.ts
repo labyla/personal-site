@@ -1,8 +1,11 @@
 // Flute profile adapted from shaders 4.0.6 (MIT; docs/SHADERS_LICENSE.txt).
-import { ShaderMaterial, type Texture, Vector2 } from "three";
+import { ShaderMaterial, type Texture, Vector2, Vector3 } from "three";
 
 export function createPanelMaterial(flowTexture: Texture) {
     const uniforms = {
+      interactive: { value: 0 },
+      coverMode: { value: 0 },
+      transitionTint: { value: new Vector3() },
       resolution: { value: new Vector2(1, 1) },
       buildTime: { value: -1 },
       pointer: { value: new Vector2(-10, -10) },
@@ -18,7 +21,8 @@ export function createPanelMaterial(flowTexture: Texture) {
       fragmentShader: `
         varying vec2 vUv;
         uniform vec2 resolution;
-        uniform float buildTime, assemblyLight, time, driftTime;
+        uniform float buildTime, assemblyLight, time, driftTime, coverMode, interactive;
+        uniform vec3 transitionTint;
         uniform sampler2D flowField;
         float liquid(vec2 uv) {
           vec2 e = vec2(1.0 / 128.0);
@@ -38,16 +42,20 @@ export function createPanelMaterial(flowTexture: Texture) {
           float pitch = extent * 2.0 / 12.0;
           float travel = length(size) * 1.5;
           vec3 color = vec3(0.00243);
-          for (int i = -1; i < 13; i++) {
+          float coverage = 0.0;
+          for (int i = -2; i < 14; i++) {
             float progress = clamp((buildTime - clamp(float(i), 0.0, 11.0) * 0.075) / 1.15, 0.0, 1.0);
             float excursion = pow(1.0 - progress, 3.0) * travel;
             vec2 local = point - vec2(-excursion, excursion);
             // Prisma FlutedGlass speed 0.15: one flute every 6.67s.
             float drift = 0.15 * (driftTime - 0.6 * (1.0 - exp(-driftTime / 0.6)));
-            float centre = -extent - pitch + mod((float(i) + 1.5 + drift) * pitch, pitch * 14.0);
+            // Keep guard cells ordered during transition; long drift must not wrap their stagger indices.
+            float cell = coverMode > 0.5 ? float(i) + 1.5 + fract(drift) : mod(float(i) + 1.5 + drift, 14.0);
+            float centre = -extent - pitch + cell * pitch;
             float across = dot(local, normal) - centre;
             float aa = fwidth(across);
             float mask = 1.0 - smoothstep(pitch * 0.5 - aa, pitch * 0.5 + aa, abs(across));
+            coverage = min(1.0, coverage + mask);
             if (mask <= 0.0) continue;
             float profile = clamp(across / (pitch * 0.5), -1.0, 1.0);
             float rim = exp(-pow((abs(profile) - 0.97) / 0.035, 2.0));
@@ -58,9 +66,11 @@ export function createPanelMaterial(flowTexture: Texture) {
             vec2 refracted = local + offset;
             vec2 uv = refracted / size + 0.5;
             vec2 fringe = offset / size * 0.61 * 0.5;
-            vec3 flow = max(vec3(assemblyLight), vec3(liquid(uv + fringe), liquid(uv), liquid(uv - fringe)));
+            vec3 flow = vec3(assemblyLight);
+            if (coverMode < 0.5 || interactive > 0.5) flow = max(flow, vec3(liquid(uv + fringe), liquid(uv), liquid(uv - fringe)));
             float fade = smoothstep(-5.0, 5.0, dot(refracted, tangent));
             vec3 cyan = mix(vec3(0.0, 0.92, 0.95), vec3(0.005, 0.055, 0.10), fade);
+            if (coverMode > 0.5) cyan = transitionTint * mix(0.35, 1.0, fade);
             float moving = 1.0 - smoothstep(0.75, 1.0, progress);
             float swirl = 0.5 + 0.5 * sin(dot(refracted, tangent) * 1.7 + time * 0.18
               + sin(dot(refracted, normal) * 1.7 - time * 0.12));
@@ -69,7 +79,7 @@ export function createPanelMaterial(flowTexture: Texture) {
             glass += cyan * flow * (0.4 + bevel * 0.45 + rim * 0.35);
             color = mix(color, glass, mask);
           }
-          gl_FragColor = vec4(color, 1.0);
+          gl_FragColor = vec4(color, mix(1.0, coverage, coverMode));
         }`,
     });
 }

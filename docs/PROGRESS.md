@@ -1,6 +1,500 @@
 # Current progress
 
-Current behavior (2026-11-06): original bottom-control motion reflected vertically: right, up, left. Restore 2.1s flights, 100ms last-to-first starts and the original cubic acceleration/approach braking. Each arriving letter builds the next menu segment to the right; the left edge stays fixed. No icons, information block or bottom row. Ready at 3.18s.
+## 2026-11-10 — Repository-wide commit and push requested
+
+Owner explicitly requested committing and pushing all current changes on
+codex/site-rebuild to origin. Scope includes the procedural wave cards,
+responsive rendering budgets, section navigation/return choreography, Kinetic
+Distortion intro, four-wave backdrop, restored hover glow, retained image assets,
+tests and project documentation. Existing uncommitted work is included as asked.
+
+Latest code verification: Docker tests 35/35, typecheck, production build and
+internal-browser desktop/mobile entry/focus checks passed (see entries below).
+No product code changed during commit preparation. Git diff whitespace check
+passed; Docker validate-template/check-handoff passed. No deployment requested.
+The commit is recorded in Git history. Push is pending: automatic approval review
+blocked uploading source/assets to https://github.com/labyla/personal-site, branch
+codex/site-rebuild, requiring explicit payload/destination confirmation.
+Next: obtain that confirmation and push the committed branch.
+
+## 2026-11-10 — Two vertical/two diagonal waves and ENTER hover glow
+
+Removed the third reflected vertical sheet from backdrop and shared text surface;
+now exactly two vertical and two opposing diagonal sheets. Restored a broad
+8-to-22px diffuse ENTER glow through the existing hover/focus spring, with
+silver light matching the metal. The halo fades smoothly before sampling bounds;
+idle metal, text geometry, per-wave brightness and entry timings remain.
+
+Baseline/final `docker compose run --rm app npm test`: 35/35 passed.
+`docker compose run --rm app npm run typecheck` and
+`docker compose run --rm app npm run build`: passed.
+Internal browser: desktop idle/hover/leave and mobile 390x844 keyboard focus
+verified; halo appears on hover/focus and fades after pointer leave. No overflow
+or captured errors/warnings. Native keyboard Enter reached ready with four enabled cards. Viewport reset.
+Docker validate-template/check-handoff and git diff --check passed.
+Screenshots: /private/tmp/labyla-four-waves-enter-glow.jpg and
+/private/tmp/labyla-four-waves-focus-mobile.jpg. Physical-device testing unverified.
+No commit or deployment. Next: owner visual review.
+
+## 2026-11-10 — Two diagonal waves added to three vertical waves
+
+Added two opposing 45-degree sheets to the backdrop and shared Kinetic surface.
+The three vertical waves and .78 brightness gain remain. New coordinates correct
+for viewport aspect; slope transforms keep metallic reflections aligned with the
+diagonal ribbons. Reuse smooth pointer response, clock, reduced-motion gate and
+existing render passes. No added dependencies, textures or unrelated edits.
+
+Baseline/final `docker compose run --rm app npm test`: 35/35 passed.
+`docker compose run --rm app npm run typecheck` and
+`docker compose run --rm app npm run build`: passed.
+Internal browser confirmed five sheets at desktop and mobile 390x844 without
+overflow or captured shader errors/warnings. Desktop waiting RAF sample:
+median 16.7ms, p95 17.2ms (89 intervals). Mobile keyboard Enter reached ready with four enabled cards.
+Viewport override reset. Docker validate-template/check-handoff and
+git diff --check passed.
+Screenshots: /private/tmp/labyla-five-waves-desktop.jpg and
+/private/tmp/labyla-five-waves-mobile.jpg. Physical-device performance unverified.
+No commit or deployment. Next: owner visual review.
+
+## 2026-11-10 — Slightly brighter background waves
+
+Owner requested a small brightness increase. Changed only the neutral backdrop
+ribbon gain from .65 to .78 (+20%); shared wave geometry, metal shading, colours,
+interaction and timing remain. Baseline Docker tests 35/35 and typecheck passed.
+Production build passed. Internal browser verified desktop/mobile (390x844),
+no overflow or captured errors/warnings. Viewport reset. Screenshot:
+/private/tmp/labyla-brighter-background-waves.jpg.
+Docker validate-template/check-handoff and git diff --check passed.
+No commit or deployment. Next: owner visual review.
+
+## 2026-11-10 — Silver Kinetic Distortion ENTER
+
+Replaced cyan ENTER with graphite/silver metal, broad gradients, bevels and
+travelling highlights. New intro-surface.ts shares the existing vertical ribbon
+coordinates/phases with real mask deformation and foreground glass reflections.
+Pointer proximity and hover strengthen the distortion; labyla keeps its original
+bounds with translucent silver contours, reduced fringe and gentle light.
+Preserved Arial faces, text layout/sizing, native hover target, loader, entry
+vapor, glyph flights, cards, renderer budgets and hidden-tab lifecycle. No added
+images, dependencies or passes. Existing uncommitted work remains intact.
+
+Baseline and final `docker compose run --rm app npm test`: 35/35 passed.
+`docker compose run --rm app npm run typecheck` and
+`docker compose run --rm app npm run build`: passed.
+Internal browser: desktop 1219x685 and mobile 390x844, no overflow or captured
+errors/warnings. Desktop hover shows metal-wave highlights and silhouette bends;
+actual click reaches ready with four enabled cards. Mobile keyboard Enter also
+reaches ready. Reduced-motion waiting screenshots were byte-identical across
+separate captures; keyboard entry still reached all four cards. Desktop waiting
+RAF sample (119 intervals): median 16.7ms, p95 17.2ms; physical-device GPU/touch
+performance remains unverified. Temporary viewport/media overrides reset.
+Screenshots: /private/tmp/labyla-kinetic-hover.jpg and
+/private/tmp/labyla-kinetic-mobile.jpg. Preview remains at localhost:3000.
+Docker `validate-template` and `check-handoff` passed; `git diff --check` passed.
+No commit, push or deployment. Next: owner visual review.
+
+## 2026-11-10 — Reverted last ENTER redesign at owner request
+
+Restored the pre-Kinetic rearEnter shader, full-size foreground wordmark, original
+hover and renderer lifecycle. Removed only the unfinished last-prompt changes and
+related architecture/brief/decision text. Earlier Arial / 600, vertical white
+background waves, immediate return-menu input and simultaneous content reveal
+remain. Production build (including TypeScript) passed. Dev preview restored.
+Next: owner direction; no commit or deployment.
+
+
+## 2026-11-10 — Vertical background ribbons
+
+Rotated background UV and normalized pointer by 90 degrees in wave-background.ts.
+Preserves aligned pointer glow/deformation, white tint, brightness and timing;
+card waves and content flutes untouched. No added render passes or allocations.
+Baseline 35 Docker tests/typecheck and final production build passed. Internal
+browser verified vertical waves on desktop and mobile with no overflow or
+errors/warnings. Viewport reset; dev preview retained. Screenshot:
+/private/tmp/labyla-vertical-background-waves.jpg.
+Docker validate-template/check-handoff passed.
+No dependencies, commit or deployment. Next: owner visual review.
+
+
+## 2026-11-10 — Default cursor and immediate return-menu input
+
+Transition overlay uses default cursor. Menu has its own inert gate and is
+interactive throughout fade-out/return-covered/uncover; content remains gated.
+Uncover overlay passes pointers while staying visually above menu. Restore focus
+at return start without overriding later keyboard selection. New card input may
+supersede a return; a late root route from that return cannot replace new cover.
+A card chosen before root navigation does not assume the previous history entry
+is menu; subsequent К меню explicitly replaces root instead of backing to an
+old section.
+Baseline 34 Docker tests/typecheck passed. Final 35 tests/typecheck and production
+build passed, including new return-phase input policy regression. Browser:
+cover cursor default; halfway uncover buildTime=1.06 (full 1.975), menu inert=false,
+overlay pointer-events=none and hit target ABOUT ME. Actual pointer click at
+buildTime=1.059 immediately changed uncover to cover. Screenshot:
+/private/tmp/labyla-active-menu-during-return.jpg.
+Also tested keyboard activation during fade-out before root navigation: reached
+CONTACT, then К меню returned to root ready menu under mobile/reduced motion.
+No overflow or browser errors/warnings. Final history fix typecheck/build passed.
+Viewport/media reset; Docker template/handoff checks passed. Dev preview running.
+No dependencies, commit or deployment. Physical-device testing remains unverified.
+Next: owner interaction review.
+
+
+## 2026-11-10 — Content appears during panel dimming
+
+Removed separate content-in phase from navigation, renderer and CSS. Content now
+fades in over 1.2s while assembled panels dim over the same 1.2s. Transition input
+and focus gating release at the end. Return choreography unchanged. Confirmed
+ENTER and menu atlas both use Arial / 600; no further font edit required.
+Baseline 33 tests/typecheck passed. Added dim-window/continuity regression test;
+final 34 tests/typecheck and production build passed. Browser sampled panel
+light/content opacity during dim: 1/0, .845/.122, .503/.486, .160/.861, .00006/.9998;
+then background with light 0/content 1. No content-in phase occurred.
+Screenshot: /private/tmp/labyla-simultaneous-content-reveal.jpg.
+Mobile reduced-motion entry/return passed: background/content opacity 1, no
+overflow/errors/warnings. Viewport/media reset and tracing globals removed.
+Docker template/handoff checks passed. Dev preview restored.
+No dependencies, commit or deployment. Next: owner motion review.
+
+
+## 2026-11-10 — ENTER typography matches cards
+
+Use Arial / 600 for ENTER measurement, rasterization and font readiness, matching
+card title atlas. Retain glass rendering, dimensions, hover and activation.
+Baseline 33/33 Docker tests/typecheck passed; production build with TypeScript
+passed. Internal browser verified desktop/mobile appearance, no mobile overflow,
+and keyboard Enter reaching ready menu. Screenshot:
+/private/tmp/labyla-enter-arial-desktop.jpg. No dependencies or deployment.
+Docker template/handoff checks passed; browser no errors/warnings. Viewport reset.
+Next: owner typography review; physical-device testing remains unverified.
+
+
+## 2026-11-10 — White, slightly brighter backdrop waves
+
+Changed only wave-background.ts palette: all three ribbons now use neutral
+vec3(.65), increasing their brightness moderately over the previous palette.
+Sampling intensity, pointer response, animation, card colours and content-page
+flutes remain unchanged. Baseline 33/33 tests/typecheck and final production build
+(including TypeScript) passed. Desktop/mobile visual check passed; screenshot:
+/private/tmp/labyla-white-background-waves.jpg. No new dependencies or deployment.
+Docker validate-template/check-handoff passed; browser no overflow/errors/warnings.
+Viewport reset; dev preview running. Next: owner visual review. Physical-device
+verification remains pending.
+
+
+## 2026-11-09 — Muted interactive wave backdrop
+
+Replaced the active aurora/beams texture in intro and menu with three analytic
+ribbon sheets shared with card waves. The half-CSS-resolution target uses purple,
+navy and grey, with .35 sampling intensity and lower ribbon strength than cards.
+Smoothed cursor proximity bends and lights the waves; the same texture remains
+visible through glass refraction. Content routes retain their resident fluted
+background; the hidden menu renderer remains paused there. The old beams source
+is preserved but has no active import. Reduced motion freezes the clock and
+pointer response and sleeps when idle.
+
+Baseline and final Docker tests: 33/33 passed. Typecheck and production build
+passed. Internal browser verified desktop intro/menu, mobile without overflow,
+CONTACT retaining flutes and return to menu. Cursor uniform settled to (190,404)
+on mobile; reduced-motion clock remained 56.0167 with zero draws over 120 frames.
+Screenshots: /private/tmp/labyla-muted-background-waves-desktop.jpg and
+/private/tmp/labyla-muted-background-waves-intro.jpg.
+Docker validate-template/check-handoff passed; browser reported no errors/warnings.
+Viewport/media overrides reset; dev preview restored.
+No dependencies, commit, push or deployment. Physical-device performance remains
+unverified. Next: owner review of background brightness.
+
+
+
+## 2026-11-09 — Press lock, impulse and bright reverse verified
+
+Freeze departing card geometry and suppress inert-induced blur/pointerleave
+collapse. Activate immediately and add a 450ms damped light impulse (no animated
+pulse under reduced motion). Return now fades content, brightens to full light
+and retracts simultaneously; continue from 0.45s without a build-time reset.
+Menu is visible below the retracting background throughout. Ordered fractional
+drift and two guard cells on either side prevent wrapped stagger indices from
+leaving missing corner strips after long visits.
+
+Baseline/final 33 Docker tests passed; updated return test asserts simultaneous
+brightness/retraction and geometry continuity. Final typecheck/build passed after
+removing a duplicate handler caught by the checks. Browser: departing card width
+was exactly 510.2084px before and during cover; visible impulse screenshot saved
+at /private/tmp/labyla-press-impulse.jpg. Return samples within fade-out showed
+light .454 -> .702 -> .874, buildTime 1.764 -> 1.688 -> 1.625 and content opacity
+.316 -> .136 -> .055. GPU corner-alpha probes at simulated drift times
+0/6.6/93/600/10000s all returned 255 in all four corners. Mobile/reduced-motion
+return restored ready menu, selected focus, one canvas, no overflow/errors/warnings.
+Viewport/media overrides reset; dev preview retained. No dependencies/commit/push
+or deployment. Physical-device testing remains unverified. Next: owner motion review.
+
+
+## 2026-11-09 — Resident fluted background and immediate press verified
+
+Entry now covers with selected-colour panels, retains full assembly, dims over
+1.2s and fades content in over 650ms. Same canvas stays behind transparent page
+content with PointerFlow refraction/trails and slow flute drift. К меню fades
+content out for 450ms, then retracts existing dark panels directly over the warm
+menu. No second cover cycle. Primary pointerdown / Enter-or-Space keydown starts
+the transition immediately; no expansion/press-release wait. Route navigation is
+requested at activation; menu stays visually beneath cover until it completes.
+
+Baseline 30 tests/typecheck passed. Added navigation-timeline tests for assembly
+during dim/content, direct reverse return and reduced motion. Final Docker tests
+33/33, typecheck and production build passed. Browser trace observed cover -> dim
+(buildTime=1.975, hidden content) -> content-in (light=0) -> background (opacity=1,
+buildTime=1.975). Return trace: fade-out -> return-covered -> uncover -> ready menu.
+A held pointer press showed phase=cover/aria-busy=true before mouse release.
+Direct-entry/reduced-motion return restored CONTACT focus and ready menu with
+one canvas; section retained two canvases (paused menu + active fluted background).
+Native Back/Forward remained functional. Mobile 390x844 had no overflow.
+
+Pointer sweeps visibly illuminate refracted trails behind ABOUT ME content.
+Reduced motion held time=18.6546 and driftTime=14.8211 unchanged over 120 frames,
+interactive=0, light=0, full assembly retained, zero draw calls. Mobile GPU sample
+120 frames: 0.6803ms/frame, disjoint=false (local internal browser only).
+Proof: /private/tmp/labyla-resident-flutes-desktop.jpg and
+/private/tmp/labyla-resident-flutes-mobile.jpg. No captured errors/warnings.
+Media/viewport overrides cleared; dev server restored. No dependencies,
+commit/push/deploy. Prior work retained. Next: owner review of dim/trail intensity
+and actual section content. Physical-device performance/touch remains unverified.
+
+
+## 2026-11-09 — Coloured fluted route transition verified
+
+Card activation now opens /about, /projects, /experience or /contact. A temporary
+transparent renderer reuses the original upper-left staggered/braking flutes in
+the chosen card colour, covers fully, commits the route, then reverses to reveal.
+Four section shells show title/number and «К меню»; actual content remains pending.
+Root layout preserves the menu and pauses its rendering while away. Return does
+not replay intro and restores selected-card focus. Direct-entry return uses
+replace('/') instead of leaving the site; native Back/Forward also works.
+Inputs are inert during transition and repeated activation is gated. Reduced
+motion skips travel. Overlay resources/context are released after completion.
+
+Baseline/final Docker tests 30/30, typecheck and production build passed. Build
+prerendered all four routes. Browser integration exercised all four routes/colours
+and return, native Back/Forward, direct /contact and reduced-motion return.
+Direct-entry focus race was fixed: hold cover until menu ready, then restore focus
+after inert removal. Coverage probes on each of the four colours read alpha=255
+at centre and four corners while location.pathname was still '/'. GPU tints
+matched #957A95/#171C3D/#4E214E/#AEB0BB. Each settled route/returned menu had one
+canvas; menu stage stayed ready. Mobile 390x844 verified CONTACT and menu input.
+Proof: /private/tmp/labyla-navigation-cover.jpg, /private/tmp/labyla-section-experience.jpg
+and /private/tmp/labyla-section-contact-mobile.jpg.
+Final browser check: hidden menu produced zero draws over 120 observed frames;
+reduced-motion direct return restored CONTACT focus and ready menu with one canvas.
+No captured errors/warnings. Media/viewport overrides cleared; dev preview retained.
+No dependencies, commit/push/deployment. Prior uncommitted work preserved.
+Next: owner review of travel duration and provide actual section content.
+Physical-device touch/GPU remains unverified.
+
+
+## 2026-11-08 — Liquid-glass rim / horizontal stacked titles verified
+
+Removed the finished-card interior/legacy-path switch that could expose a
+derivative seam. One analytic rounded-box path now shades the whole card with a
+smooth <=17px refracting glass rim, chromatic fringe and directional lighting.
+Stacked layout (<960px) uses width-fitted horizontal titles; desktop keeps -90
+degree titles. Layout, intro, palettes and accessible input remain.
+Baseline/final Docker tests 30/30, typecheck and build passed. Internal browser
+verified entry, expansion/collapse, desktop 1280x720, horizontal titles at
+390x844/320x568, 20px inset, no overflow/errors/warnings. GPU all-draw timer query
+120-frame sample: 0.9794ms/frame, disjoint=false (local browser only). Reduced
+motion: wavesTime stayed 27.3444, zero draws over 120 frames, input still worked.
+Proof: /private/tmp/labyla-liquid-rim-desktop.jpg and
+/private/tmp/labyla-liquid-rim-mobile.jpg. Dev service restored, media/viewport
+overrides cleared. No dependencies/commit/push/deploy. Next: owner review of rim
+strength. Physical-device GPU/touch remains unverified.
+
+
+## 2026-11-08 — Procedural wave menu verified
+
+Replaced all four photographs with procedural ribbons and centred -90-degree
+Arial titles. Each card uses its requested palette; numbers/arrows/rules remain.
+Existing geometry/radius/expansion, six-letter births and native keyboard/tap
+actions are retained. Back sheets, shaded readable lettering and front sheets
+share one WebGL fragment shader (components/wave-panel.ts). Hover/pointer smooth
+the local displacement/light; text bends by <=0.9px on hover. Three analytic
+ribbon families supply many antialiased lines without a per-line loop/blur pass.
+One 1024x512 text atlas replaces four photo textures. Image assets stay inactive
+on disk; no photographic network requests, new dependencies, passes or canvases.
+
+Baseline/final Docker npm test passed 30/30, typecheck and production build passed.
+Internal browser verified entry/letter births, desktop 1280x720 and mobile
+390x844/320x568, pointer response, keyboard ArrowRight/Return/Escape, preserved
+20px mobile inset and no overflow/errors/warnings. Hidden ENTER is display:none
+after activation and host uses overflow:clip, preventing focus scroll after resize.
+Actual GPU cardPointer followed input; no /images/accordion resource requests.
+120-frame GPU query sample (disjoint=false, all draws including beams):
+1.9815ms/frame at desktop. Local browser measurement, not physical-device FPS.
+Live reduced motion: panelMotion=0, wavesTime unchanged at 37.6364 across 120
+observed frames and zero draw calls, while keyboard interaction remained active.
+Reduced-motion short-screen resize was also visually verified.
+
+Proof: /private/tmp/labyla-wave-menu-desktop.jpg and
+/private/tmp/labyla-wave-menu-mobile.jpg. Dev server restored, media emulation
+cleared, viewport reset. Existing uncommitted work preserved; no commit/push/deploy.
+Next: owner review of wave intensity/type scale. Physical-device GPU/touch remains
+unverified. Small collapsed mobile panels intentionally keep compact vertical
+titles to preserve the requested rotation and existing horizontal-card geometry.
+
+
+## 2026-11-08 — BLOG and MORE removed, four panels verified
+
+Active panels: ABOUT ME, PROJECTS, EXPERIENCE, CONTACT (01–04). Four panels
+fill the previous bounds with three gaps. Six original logo glyphs feed four
+panels via [0,1,1,2,3,3]; spread waits for each panel's final source. Preserve
+loader/timing, images, effects, responsive breakpoints and native controls.
+Removed BLOG native target/texture/loading, MORE target/bird loading and the
+unused photo atlas. Preserved source assets on disk and prior uncommitted work.
+
+Baseline Docker tests 30/30 and typecheck passed. Updated four-panel extent/gap,
+all-six-source arrival and destination/path tests pass (30/30 total); final
+Docker typecheck and production build passed. Internal-browser ordinary entry
+reached ready; desktop 1280x720 and mobile 390x844 showed exactly four titles,
+retained images, one canvas, no overflow/errors/warnings. CONTACT ArrowRight
+wrapped to ABOUT ME; Escape collapsed, CONTACT activation expanded. Screenshots:
+/private/tmp/labyla-four-panels-desktop.jpg and /private/tmp/labyla-four-panels-mobile.jpg.
+Dev server restored, viewport reset. No dependency/commit/push/deploy.
+Next: owner review of the expanded four-panel composition.
+
+
+## 2026-11-08 — BLOG image replacement verified
+
+Replaced BLOG only with unchanged owner-supplied 969x1624 blog.png.
+Native-resolution texture uses proportional cover fitting, joins readiness and
+is disposed on unmount. Other panels/effects and prior uncommitted work remain.
+Baseline Docker tests 30/30 and typecheck passed; final typecheck/build passed.
+Desktop/mobile internal browser verified expanded BLOG, one canvas and no
+overflow/errors/warnings. Proof: /private/tmp/labyla-blog-image-desktop.jpg and
+/private/tmp/labyla-blog-image-mobile.jpg. Dev service restored; viewport reset.
+No dependencies, commit/push/deploy. Next: owner review of responsive crop.
+
+
+## 2026-11-08 — CONTACT image replacement verified
+
+Replaced CONTACT only with unchanged owner-supplied 969x1624 contact.png.
+Native-resolution texture uses proportional cover fitting, joins readiness and
+is disposed on unmount. Other panels/effects and prior uncommitted work remain.
+Baseline Docker tests 30/30 and typecheck passed; final typecheck/build passed.
+Desktop/mobile internal browser verified expanded CONTACT, one canvas and no
+overflow/errors/warnings. Proof: /private/tmp/labyla-contact-image-desktop.jpg
+and /private/tmp/labyla-contact-image-mobile.jpg. Dev service restored; viewport
+reset. No dependencies, commit/push/deploy. Next: owner review of responsive crop.
+
+
+## 2026-11-08 — EXPERIENCE image replacement verified
+
+Replaced EXPERIENCE only with unchanged owner-supplied 969x1624 experience.png.
+Native-resolution texture uses proportional cover fitting, joins readiness and
+is disposed on unmount. Other panels/effects and prior uncommitted work remain.
+Baseline Docker tests 30/30 and typecheck passed; final typecheck/build passed.
+Desktop/mobile internal browser verified expanded EXPERIENCE, one canvas, no
+overflow/errors/warnings. Screenshots: /private/tmp/labyla-experience-image-desktop.jpg
+and /private/tmp/labyla-experience-image-mobile.jpg. Dev service restored and
+viewport reset. No dependencies, commit/push/deploy. Next: owner review of crop.
+
+
+## 2026-11-08 — PROJECTS image replacement
+
+Replaced PROJECTS only with unchanged owner-supplied 970x1622 projects.png,
+using native-resolution texture and proportional cover fit. ABOUT ME and panels
+3–6 retain their images. Readiness/disposal include the new texture.
+Baseline Docker tests 30/30 and typecheck passed; final typecheck/build passed.
+Internal-browser desktop/mobile verified expanded PROJECTS, one canvas, no
+overflow/errors/warnings. Proof: /private/tmp/labyla-projects-image-desktop.jpg
+and /private/tmp/labyla-projects-image-mobile.jpg. Dev server restored; viewport
+reset. No dependencies, commit/push or deployment. Next: owner review of crop.
+
+
+## 2026-11-08 — ABOUT ME portrait replacement
+
+Replaced only the first panel image with the owner's supplied purple hooded
+portrait. public/images/accordion/about-me.png is byte-identical to the 941x1672
+attachment. Keep native resolution in a separate texture and use its decoded
+aspect ratio for cover fitting; retain the atlas for panels 2–6 (cow/house/man/
+queue/bird). Loading waits for the image; unmount disposes the new texture.
+Existing animation, effects, labels and performance changes are preserved.
+
+Baseline Docker npm test passed 30/30 and typecheck passed. Final Docker
+typecheck and production build passed; cmp verified the unchanged image.
+Internal-browser desktop 1280x720 and mobile 390x844 verified the expanded first
+portrait, other images unchanged, one canvas, no page overflow or captured
+errors/warnings. Proof: /private/tmp/labyla-about-me-portrait-desktop.jpg and
+/private/tmp/labyla-about-me-portrait-mobile.jpg. Dev service restored after build;
+viewport reset and preview retained. No new dependencies, commit, push or deploy.
+Docker validate-template/check-handoff and git diff --check passed.
+Next: owner review of the portrait's existing responsive cover crop.
+
+
+## 2026-11-08 — Rendering optimization verified
+
+Owner requested substantial optimization after stuttering. Preserved the current
+loader, Roph ENTER, letter-to-photo births, original six photos, Arial labels,
+navy/purple accents, beams and native controls. Existing uncommitted changes were
+preserved. No dependencies or assets were removed/added; no commit/push/deployment.
+
+Removed completed flight calculations, repeated sectionLayout allocations and
+unchanged panel/hidden-ENTER DOM writes. Cache flight destinations on resize and
+snap the final openness tail. Disabled fluted scene/material/target/flow are no
+longer allocated. Disable unnecessary fullscreen MSAA/depth/stencil and remove
+the synchronous initial gl.finish(). Beam equations run once in a half-CSS-size
+texture, cached when unchanged; full-range storage preserves dark-gradient
+precision. Completed photo interiors bypass glyph/Sobel/refraction/frost work
+while retaining the original photo/wave/glow equations and optical shoulders.
+
+Cap the framebuffer at approximately 1080p (DPR <=2), masks at 4.19M pixels
+(up to 2x). HTML labels stay native resolution. Dispose the three intro textures
+and release their canvas backing stores after ready; resize then skips masks.
+Pause hidden rendering and stage clocks. Live reduced motion stops idle ready
+rendering; input/resize/preferences wake it.
+
+Verification:
+- Baseline: docker compose run --rm app npm test (27/27) and npm run typecheck passed.
+- Final: docker compose run --rm app npm test (30/30), npm run typecheck and
+  npm run build passed; checks used Docker. Added render-budget and fractional
+  distance-density coverage. Existing Node module-type warnings remain.
+- Internal browser: ordinary production ENTER activation -> melting -> ready in
+  2.105s; actual texture deletes increased by three at ready. No new app errors
+  or warnings. Retained keyboard ArrowRight/Return/Escape and click expansion.
+- Same development desktop viewport (CSS 1219x686, buffer 1279x720): GPU timer
+  queries over 120 frames fell from 15.9534 to 3.4160ms/frame, ~4.7x less GPU time.
+  EXT_disjoint_timer_query_webgl2 reported disjoint=false. Queries wrapped all
+  draw calls, so the new beam pass is included. Supplementary production sample
+  measured 1.6014ms/frame; do not interpret this as guaranteed physical-device FPS.
+- Original idle DOM probe: 4261 style/aria-expanded mutations in 180 frames at
+  CSS 502x905. Final settled desktop probe: 0 in 180 frames, including an expanded
+  BLOG panel.
+- Reduced-motion live emulation: GPU panelMotion=0, zero draw calls over 120 idle
+  frames, BLOG click opened immediately to 1; clearing emulation plus ordinary
+  keyboard input resumed 240 draws over 120 frames. Browser emulation did not
+  reliably emit a media change event, so wake/frame paths also refresh matches.
+- Simulated visibilitychange/hidden property: zero draws over 120 hidden-test
+  frames, resumed drawing after restoration (59 draws over 30 frames). This
+  tests the handler; real OS background-tab lifecycle is not independently tested.
+- Requested mobile 390x844 (CSS 371x804 at existing zoom): EXPERIENCE expansion,
+  all titles fitting, one canvas and no overflow. Ready resize did not recreate
+  intro textures. Requested 4K: CSS 3657x2057, buffer 1920x1079 (2,071,680 pixels),
+  Arial labels retained, no overflow.
+- Docker validate-template/check-handoff and git diff --check passed.
+- Screenshots: /private/tmp/labyla-optimized-desktop.jpg and
+  /private/tmp/labyla-optimized-mobile.jpg.
+
+Final preview: normal Docker dev service restored; ordinary entry reached ready
+with one canvas, no overflow/errors/warnings and reduced-motion emulation cleared.
+Viewport override reset; profiling wrappers removed by navigation.
+
+Limits/next action: owner review of smoothness on the affected browser/device.
+Physical-device GPU/touch remains unverified. Large-display shader density is
+intentionally limited; native typography and source photos are unchanged.
+
+
+Historical session notes follow; superseded visual states are retained for reference.
+
+Current behavior (2026-11-08): six independent photo accordion panels, Arial labels,
+Roph ENTER and letter births on black with dim beams and navy/purple accents.
+Rendering optimization is verified below. Earlier chronological notes are historical.
 
 
 - Branch codex/site-rebuild; current implementation saved in the site rebuild commit.
@@ -717,3 +1211,49 @@ Final production build and git diff --check passed before staging. Latest unit
 checks passed 27/27; typecheck, desktop/mobile browser verification and harness
 checks passed in the preceding refinement. Generated next-env.d.ts matches HEAD
 after the production build. Git commit/push outcome is reported in the chat.
+
+
+## 2026-11-08 — Dim Cinematic Light Beams verified
+
+Adapted the owner's https://godrays-cloneable.webflow.io/ dark reference in the
+existing background shader. Preserved its 100deg stripe/colour stops, two-layer
+difference blend, saturation and upper-right elliptical fade, with five-tap
+approximate 10px blur. Intensity .10 versus source .61*.50=.305 is about 3x dimmer.
+Animation follows the reference's slow 60s translation rate, continuously rather
+than resetting its phase. Live reduced-motion freezes the capped beamsTime clock.
+Panels/images/labels/loader/ENTER/native input remain unchanged; fluted background
+stays disabled. No additional layers, textures, passes, libraries or runtime
+reference-site requests. No light-mode toggle introduced.
+
+Baseline/final Docker tests 27/27, typecheck and production build passed (existing
+module-type warnings). Browser inspected original dark preview and local desktop
+logo/panel views; dark softened bands remain secondary to foreground content.
+Live reduced-motion held actual GPU beamsTime at 0 across 60 observed frames;
+clearing emulation resumed it (later read 46.24s). Proof:
+/private/tmp/labyla-cinematic-beams-logo.jpg. Existing commit preserved; this
+new change is not committed/pushed. Physical-device GPU performance unmeasured.
+
+Final mobile requested 390x844 (actual CSS 371x804 at browser zoom) kept one
+canvas, native EXPERIENCE expansion, no overflow and no captured errors/warnings.
+Viewport reset and media emulation cleared. Desktop proof:
+/private/tmp/labyla-cinematic-beams-desktop.jpg. Docker validate-template,
+check-handoff and git diff --check passed.
+
+
+## 2026-11-08 — Navy/purple main-page palette
+
+Sampled #171C3D navy and #4E214E purple from the attached image. Added CSS base
+swatches and white-mixed accent tints; matched GLSL base swatches for panel
+rims/halo, shoulders and wave illumination. Number/arrow/rule/focus accents now
+use the same palette. Main-page beam colours transition to these two hues after
+activation, preserving intro colours, dark beam intensity, geometry and timing.
+Neutral headings and original photos stay unchanged. No dependencies/assets
+added. Baseline/final Docker tests 27/27, typecheck and production build passed
+(existing module-type warnings). No commit/push requested for this trial.
+
+Browser verified blue/purple panel rim/halo and main-page beams, with neutral
+headings/photos retained. Active arrow computed as a lighter purple tint.
+Requested mobile 390x844 (actual CSS 371x804) kept one canvas, native PROJECTS
+click expansion, no overflow and no captured errors/warnings. Viewport reset.
+Proof: /private/tmp/labyla-navy-purple-panels.jpg. Docker validate-template,
+check-handoff and git diff --check passed.

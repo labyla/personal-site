@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sectionLayout, sectionReveal, letterFlightArrival, letterFlightProgress, SECTION_FLIGHT_SECONDS, SECTION_UNFOLD_SECONDS, TRANSITION_SECONDS, ASSEMBLY_SECONDS, MORPH_SECONDS, BALL_BOUNCE_SECONDS, entryVaporProgress, ENTER_VAPOR_SECONDS, stepEnterHover, ENTER_REVEAL_SECONDS, ballTravel, ballBounce, letterShape, entryRevealProgress, letterBallPosition, TRANSITION_FADE_SECONDS, transitionLight, LOADING_CYCLE_SECONDS, LOADING_MOTION_SECONDS, shouldFinishLoading } from "./loading-timeline.ts";
+import { LETTER_PANELS, sectionLayout, sectionReveal, letterFlightArrival, letterFlightProgress, SECTION_FLIGHT_SECONDS, SECTION_UNFOLD_SECONDS, TRANSITION_SECONDS, ASSEMBLY_SECONDS, MORPH_SECONDS, BALL_BOUNCE_SECONDS, entryVaporProgress, ENTER_VAPOR_SECONDS, stepEnterHover, ENTER_REVEAL_SECONDS, ballTravel, ballBounce, letterShape, entryRevealProgress, letterBallPosition, TRANSITION_FADE_SECONDS, transitionLight, LOADING_CYCLE_SECONDS, LOADING_MOTION_SECONDS, shouldFinishLoading } from "./loading-timeline.ts";
 import { acceleratingTravel, stripePosition } from "./stripe-motion.ts";
 
 test("fast readiness still waits for a full loading cycle", () => {
@@ -72,10 +72,10 @@ test("black-background mode reveals ENTER after loading without a hidden assembl
   assert.equal(entryRevealProgress(ENTER_REVEAL_SECONDS, true), 0);
 });
 
-test("six panels retain page insets in source order at desktop and mobile sizes", () => {
+test("four panels retain page insets in source order at desktop and mobile sizes", () => {
   for (const [width, height, paddingX, paddingY] of [[1280,720,40,52.56], [960,720,32,52.56], [959,720,20,20], [1672,941,52.25,68.693], [390,844,20,20], [320,568,20,20], [844,390,20,20]]) {
     const panels = sectionLayout(width, height);
-    assert.equal(panels.length, 6);
+    assert.equal(panels.length, 4);
     assert.ok(Math.abs(Math.min(...panels.map(p => p.x - p.width / 2)) - paddingX) < 1e-9);
     assert.ok(Math.abs(Math.max(...panels.map(p => p.x + p.width / 2)) - (width - paddingX)) < 1e-9);
     assert.ok(Math.abs(Math.min(...panels.map(p => p.y - p.height / 2)) - paddingY) < 1e-9);
@@ -164,18 +164,18 @@ test("ENTER hover has a bounded jelly overshoot and settles on both enter and le
 });
 
 
-test("each drop reaches its own panel before that panel spreads", () => {
-  assert.equal(letterFlightArrival(5), SECTION_FLIGHT_SECONDS);
-  assert.ok(Math.abs(letterFlightArrival(0) - letterFlightArrival(5) - 0.2) < 1e-12);
-  for (let index = 0; index < 6; index++) {
-    const arrival = letterFlightArrival(index);
-    assert.equal(sectionReveal(arrival - 0.001, index), 0);
-    assert.equal(sectionReveal(arrival, index), 0);
-    assert.ok(Math.abs(sectionReveal(arrival + SECTION_UNFOLD_SECONDS / 2, index) - 0.5) < 1e-12);
-    assert.equal(sectionReveal(arrival + SECTION_UNFOLD_SECONDS + 0.001, index), 1);
+test("all six drops arrive before their four destination panels spread", () => {
+  assert.deepEqual(LETTER_PANELS, [0, 1, 1, 2, 3, 3]);
+  for (let panel = 0; panel < 4; panel++) {
+    const sources = LETTER_PANELS.flatMap((target, i) => target === panel ? [i] : []);
+    const arrival = Math.max(...sources.map(letterFlightArrival));
+    assert.equal(sectionReveal(arrival, panel), 0);
+    assert.equal(sectionReveal(arrival + SECTION_UNFOLD_SECONDS + 0.001, panel), 1);
+    for (const i of sources) {
+      assert.equal(sectionReveal(letterFlightArrival(i), panel), 0);
+      assert.equal(letterFlightProgress(letterFlightArrival(i), i), 1);
+    }
     assert.ok(TRANSITION_SECONDS >= arrival + SECTION_UNFOLD_SECONDS + BALL_BOUNCE_SECONDS - 1e-12);
-    assert.equal(letterFlightProgress((5 - index) * 0.04, index), 0);
-    assert.ok(letterFlightProgress((5 - index) * 0.04 + 0.1, index) > 0);
   }
 });
 
@@ -184,14 +184,14 @@ test("opening a panel preserves the overall extent and gaps while neighbours giv
   for (const [width, height, expectedGap] of [[1280,720,15.36], [960,720,12], [959,720,10], [1672,941,20], [390,844,10], [320,568,10], [844,390,10]]) {
     const vertical = width >= 960;
     const neutral = sectionLayout(width, height);
-    for (let index = 0; index < 6; index++) {
-      const weights = Array(6).fill(1);
+    for (let index = 0; index < 4; index++) {
+      const weights = Array(4).fill(1);
       weights[index] = 2.6;
       const open = sectionLayout(width, height, weights);
       const axis = vertical ? "width" : "height";
       assert.ok(open[index][axis] > neutral[index][axis]);
       assert.ok(Math.abs(open.reduce((sum, p) => sum + p[axis], 0) - neutral.reduce((sum, p) => sum + p[axis], 0)) < 1e-9);
-      for (let i = 1; i < 6; i++) {
+      for (let i = 1; i < 4; i++) {
         const gap = vertical ? open[i].x - open[i].width / 2 - open[i - 1].x - open[i - 1].width / 2
           : open[i - 1].y - open[i - 1].height / 2 - open[i].y - open[i].height / 2;
         assert.ok(Math.abs(gap - expectedGap) < 1e-9);
@@ -206,7 +206,7 @@ test("letters move only along the direct segment to their own panel centre", () 
     const panels = sectionLayout(width, height);
     for (let index = 0; index < 6; index++) {
       const start = { x: width / 2 + (index - 2.5) * 30, y: height / 2 };
-      const target = panels[index];
+      const target = panels[LETTER_PANELS[index]];
       let previous = 0;
       for (let n = 0; n <= 100; n++) {
         const point = letterBallPosition(n / 100, index, start.x, start.y, width, height);

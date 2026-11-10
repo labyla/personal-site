@@ -11,18 +11,22 @@ export const SECTION_FLIGHT_SECONDS = 0.65;
 export const SECTION_UNFOLD_SECONDS = 0.85;
 export const TRANSITION_SECONDS = SECTION_FLIGHT_SECONDS + 0.2 + SECTION_UNFOLD_SECONDS + BALL_BOUNCE_SECONDS;
 
+export const PANEL_COUNT = 4;
+// Six logo glyphs feed four panels, in source order.
+export const LETTER_PANELS = [0, 1, 1, 2, 3, 3] as const;
+
 // Coordinates use the shader's bottom-left origin; source order is l-a-b-y-l-a.
-export function sectionLayout(width: number, height: number, weights: readonly number[] = [1, 1, 1, 1, 1, 1]) {
+export function sectionLayout(width: number, height: number, weights: readonly number[] = [1, 1, 1, 1]) {
   const verticalPanels = width >= 960;
   const gap = verticalPanels ? Math.min(20, Math.max(12, width * 0.012)) : 10;
   const paddingX = verticalPanels ? Math.max(32, width * 0.03125) : 20;
   const paddingY = verticalPanels ? Math.max(40, height * 0.073) : 20;
   const areaWidth = width - paddingX * 2;
   const areaHeight = height - paddingY * 2;
-  const length = (verticalPanels ? areaWidth : areaHeight) - gap * 5;
+  const length = (verticalPanels ? areaWidth : areaHeight) - gap * (PANEL_COUNT - 1);
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   let offset = 0;
-  return Array.from({ length: 6 }, (_, index) => {
+  return Array.from({ length: PANEL_COUNT }, (_, index) => {
     const size = length * weights[index] / total;
     const panel = {
       x: verticalPanels ? (width - areaWidth) / 2 + offset + size / 2 : width / 2,
@@ -45,7 +49,7 @@ export function letterFlightProgress(seconds: number, index: number) {
 }
 
 export function sectionReveal(seconds: number, index: number) {
-  const t = Math.max(0, Math.min(1, (seconds - letterFlightArrival(index)) / SECTION_UNFOLD_SECONDS));
+  const t = Math.max(0, Math.min(1, (seconds - letterFlightArrival(LETTER_PANELS.findIndex(panel => panel === index))) / SECTION_UNFOLD_SECONDS));
   return t * t * (3 - 2 * t);
 }
 
@@ -87,7 +91,7 @@ export function letterShape(progress: number, secondsAfterArrival: number) {
 
 // Direct source-to-panel motion without a detour or an arc.
 export function letterBallPosition(progress: number, index: number, x: number, y: number, width: number, height: number) {
-  const target = sectionLayout(width, height)[index];
+  const target = sectionLayout(width, height)[LETTER_PANELS[index]];
   const travel = ballTravel(progress);
   return { x: x + (target.x - x) * travel, y: y + (target.y - y) * travel };
 }

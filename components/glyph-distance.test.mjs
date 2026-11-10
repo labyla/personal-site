@@ -35,3 +35,9 @@ test("glyph counters remain outside glass and distances use logical pixels", () 
   assert.equal(scaled(7, 7).distance, sample(7, 7).distance / 2);
   assert.equal(sample(4, 7).distance, sample(7, 4).distance);
 });
+
+test("fractional mask density preserves logical contour distance within packing precision", () => {
+  const sample = mask(12, 12, (x) => x >= 4 && x <= 8, 1.5);
+  assert.ok(Math.abs(sample(6, 6).distance + 2.5 / 1.5) <= 1 / 256);
+  assert.ok(Math.abs(sample(1, 6).distance - 2.5 / 1.5) <= 1 / 256);
+});

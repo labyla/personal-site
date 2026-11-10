@@ -1,6 +1,18 @@
 # Architecture
 
-Current behavior (2026-11-08): restored the pre-panorama reference-style six-photo accordion. Separate original images, individual hover zoom/waves, numbered Arial labels, cyan frame/glow and plain black background without mountain contour. Roph Regular ENTER, letter births, responsive layout and controls retained.
+Current return input (2026-11-10): menu is interactive from return start, including
+hover, keyboard and superseding navigation; transition overlays use default cursor.
+
+Current section entry (2026-11-10): content fades in during the same 1.2s
+panel dimming phase, then the resident background becomes interactive.
+
+Current ENTER typography (2026-11-10): Arial / 600, matching card headings;
+original sizing remains; shared Kinetic Distortion shading supersedes the cyan ENTER material.
+
+Current backdrop (2026-11-10): intro and menu use slightly brighter white interactive
+procedural waves rotated 90 degrees into vertical ribbons; aurora/beams are inactive. Content routes retain selected-colour flutes.
+
+Current behavior (2026-11-08): four procedural wave cards with vertical typography, individual purple/navy/grey colours and pointer interaction; prior photos are inactive. Geometry, intro, expansion and accessible controls remain.
 
 
 ## Overview
@@ -11,11 +23,15 @@ Next.js App Router, TypeScript, React and Three.js. app/page.tsx mounts SiteExpe
 
 - components/glass-intro.tsx: Canvas2D glyph masks and packed signed distances, responsive layout, fullscreen glass-text shader, six cyan-to-deep-teal gradient background stripes, resize and renderer lifecycle.
 - components/site-experience.tsx: resource readiness and phase orchestration.
-- components/panel-material.ts: black-panel shader, staggered assembly and cyan pointer response; rendered by GlassIntro in the same WebGL context.
+- components/panel-material.ts: preserved black-panel shader, staggered assembly and cyan pointer response. Its scene/material/target and PointerFlow are only allocated when the fluted background is enabled.
 - components/loading-timeline.ts: full loading-cycle boundary and assembly duration.
 - components/stripe-motion.ts: six-stripe motion with optional non-wrapping tail.
 - components/pointer-flow.ts: 128x128 CPU velocity/liquid field shared by one cursor and six independently moving buttons, with advected persistent trails and decay.
-- Tests: four stripe motion, two distance, sixteen loader/morph timeline and four persistent-flow checks.
+- components/intro-surface.ts: shared GLSL sheet coordinates, analytic slopes and ribbons for background/ENTER deformation and silver reflections.
+- components/wave-background.ts: half-resolution backdrop using intro-surface.ts, sampled by glass-intro at .35 intensity. Cursor/time/motion uniforms share the menu lifecycle.
+- components/cinematic-beams.ts: preserved inactive beam effect; no runtime import.
+- components/render-resolution.ts: fullscreen pixel and glyph-mask budgets.
+- Tests: stripe motion, glyph distances (including fractional density), loader/morph timeline, persistent flow and render-resolution budgets (30 total).
 - app/globals.css: black intro underlay and inactive background styles.
 - components/background.tsx and components/prisma-background.tsx: preserved pink/purple background.
 - Docker: Node 24 runtime/cache volumes and optional Python harness-check service.
@@ -24,14 +40,14 @@ Next.js App Router, TypeScript, React and Three.js. app/page.tsx mounts SiteExpe
 
 Canvas2D rasterizes lowercase Arial 500 with a rounded outline stroke (5.5% of font size). A 1.2%-of-font-size mask blur followed by a smooth coverage threshold rounds both external corners and internal joins before distance encoding. From 640 px the letters share a horizontal baseline; below they stack upright. Measured ink bounds centre them. The old constraint fitting the word inside the foreground stripe band is removed because glass now belongs to the text.
 
-The glyph mask is rasterized at 2x logical resolution regardless of device pixel ratio. The texture stores sharp glyph coverage in R and packed signed distance in G/B. components/glyph-distance.ts computes a separable squared Euclidean distance to raster contour seeds, preserves holes and coverage, converts device pixels to logical pixels, and packs 1/256px precision over a +/-127px range. It runs only on resize. Two focused tests cover signs, contour distances, holes, symmetry and pixel-ratio scaling. The texture is numerical data without sRGB decoding. Disposal before redraw recreates GPU storage at changed dimensions.
+The glyph mask is rasterized at up to 2x logical resolution, capped at approximately 2048x2048 pixels in total by renderResolution(). Distance encoding still uses logical pixels at fractional density. The texture stores sharp glyph coverage in R and packed signed distance in G/B. components/glyph-distance.ts computes a separable squared Euclidean distance to raster contour seeds, preserves holes and coverage, converts device pixels to logical pixels, and packs 1/256px precision over a +/-127px range. It runs only on resize. Two focused tests cover signs, contour distances, holes, symmetry and pixel-ratio scaling. The texture is numerical data without sRGB decoding. Disposal before redraw recreates GPU storage at changed dimensions.
 
 The fullscreen shader draws six spectral lines on black. A smooth along-stripe gradient fades from display RGB (0, 0.92, 0.95) to (0.005, 0.055, 0.10), matching the latest cyan/deep-teal image. Inside glyph coverage the shader applies the inspected Bencho dark preset: size 230 gives radius 115 and bevel 41.4, bend=1, fringe=0.4, edge exponent 2.4, magnification 1.1, inner rim thresholds 1.6/4.5px, dark gain 1.08, directional near/far rim light and edge glow 0.08, plus a 9px shifted soft shadow. Corner affects the reference photograph, not glyph shape. The centre is the wordmark centre; the original circular SDF is replaced by raster glyph distance. The distance field controls rim placement, shadow and bevel depth. A separate Gaussian height texture (blur radius 4.5% of font size) supplies smooth surface slopes. Sobel differences feed a 3D normal with positive Z; its XY projection tends continuously to zero at stroke centres. This replaces normalized distance gradients, whose discontinuous medial-axis direction caused refraction folds in thin strokes. A five-tap 0.75px distance filter smooths rim shading. Display RGB is output directly as in the reference shader, avoiding an additional sRGB conversion. This preserves the material equations, but the source image and glyph geometry necessarily differ from the round photo lens.
 
 
 The 2.933333-second loop restores six stripes, 0.95 pitch, 0.475 width and 0.035-cycle adjacent delay. It retains bottom-left to top-right cubic motion, 1.8 excursion, 0.34 approach, 0.16 hold, 0.34 departure and 0.16 off-screen reset. Derivative-based antialiasing widens line edges where refracted coordinates compress them. All stripes share crisp middles and blurred ends via abs(x - y), with no interior fade mask.
 
-ResizeObserver updates one canvas; renderer pixel ratio is capped at 2. Cleanup stops the loop and disposes geometry, shader, both textures and renderer.
+ResizeObserver updates one visible canvas. Renderer density is capped at 2 and a 1920x1080 total-pixel budget; native HTML labels remain at device resolution. Fullscreen shader contours provide antialiasing, so the context does not allocate MSAA/depth/stencil buffers. Cleanup stops rendering and disposes all geometry, materials, textures, render targets and renderer.
 
 ## Boundaries and invariants
 
@@ -305,3 +321,262 @@ per-panel cover/zoom/refraction/wave offsets and black background without contou
 Preserved the earlier numbered reference redesign, MORE, Arial labels, cyan
 frame/glow, responsive geometry, controls, Roph ENTER and liquid letter births.
 This supersedes the shared-mountain decision above; its evidence is historical.
+
+
+## 2026-11-08 — Dim dark Cinematic Light Beams
+
+Owner requested the effect at https://godrays-cloneable.webflow.io/ in dark mode,
+with reduced brightness. Inspected its published inline CSS and dark preview:
+100deg repeating black stripe stops 0/7/10/12/16%, blue/pink/blue/teal/blue colour
+stops 10/15/20/25/30%, two background-size pairs (300/200% and 200/100%), animated
+50%-to-350% positioning at 60s, difference blend, blur 10px, saturation 200%,
+top-right elliptical radial mask 40–70%, opacity .61 * .50 = .305.
+
+Ported those layers/coordinates/colour stops to the existing Three fragment
+shader. Blur is a five-tap Gaussian approximation along the gradient normal.
+Final intensity .10 is about one third of the source dark mode. Unbounded slow
+phase avoids a loop reset jump; capped incremental beamsTime avoids tab-resume
+jumps and pauses live under prefers-reduced-motion. The dark background function
+feeds both logo/glass refraction and the post-entry scene, remaining behind all
+photo panels/DOM labels. Original loading stripes, typography, photos, controls,
+hover glow/waves and fluted-off state stay intact. No new DOM blur layers, render
+passes, textures, runtime external requests or dependencies. No light-mode toggle.
+
+
+## 2026-11-08 — Main-page blue/purple palette trial
+
+Owner requested the two colours in the attached reference for the main page.
+Sampled dark navy #171C3D and purple #4E214E from the image. CSS --page-blue /
+--page-purple are the base swatches, with white-mixed tints for readable accents.
+Apply them to panel numbers/arrows/rules/focus, glass shoulders, wave illumination,
+shimmering frame/halo and post-activation background beams. Neutral title/photo
+colours and all geometry/input/timing remain unchanged. Keep original loader and
+ENTER colours; beams transition smoothly to the new two-colour palette after
+activation via morph. Dark beam brightness .10 and reduced-motion gate retained.
+GLSL base swatches match CSS values; no new assets/dependencies/render passes.
+
+
+## 2026-11-08 — Rendering and lifecycle optimization
+
+The original beam equations now run once per frame in a half-CSS-resolution
+render target (linear filtering), instead of being reevaluated at every refraction
+sample. Store full-range colour there and apply the original .10 intensity on
+sampling to avoid dark-band quantization. Reuse the texture while beam time and
+palette are unchanged. This supersedes the earlier no-additional-pass beam note.
+
+Completed panel interiors reuse the exact photo/wave/shading and glow functions
+and bypass glyph distances, Sobel normals, refraction and frost. Retain the
+original optical path for shoulders, boundaries and all birth animation.
+After ready, replace intro sampler bindings with the existing atlas and dispose
+the three glyph/surface textures; release their Canvas2D backing stores too.
+Resize no longer rasterizes text once the accordion is ready.
+
+Cache destinations on resize; flights use the existing cubic travel function
+and stop computing after ready. Only recalculate panel geometry/native button
+styles while openness changes or size changes; snap the final <0.0001 tail to
+its exact target. Stop touching the hidden ENTER button after activation.
+
+Visibility changes stop/restart the renderer and shift stage clocks by the hidden
+duration, preserving the current transition. Live reduced motion freezes shader
+motion and renders settled ready state only on interaction/resize/preference
+changes. All listeners are removed on unmount. No dependencies or assets changed.
+
+
+## 2026-11-08 — First panel portrait
+
+ABOUT ME uses the unchanged owner-supplied 941x1672 about-me.png in its own
+native-resolution texture. The existing atlas retains panels 2–6, including bird
+in the sixth slot. panelPhoto cover-fits the first image using its decoded size
+and clamps to its own texel centres; all shading, animation and controls remain.
+The texture joins image readiness and is disposed on unmount. No new render pass.
+
+
+## 2026-11-08 — PROJECTS image replacement
+
+Owner requested the supplied purple mountain/traveller scene in PROJECTS only.
+Use unchanged 970x1622 projects.png in a separate native-resolution texture,
+cover-fitted using decoded dimensions. It joins readiness and is disposed on
+unmount. ABOUT ME and panels 3–6 retain their images; preserve all effects and
+controls. Original cow.jpg remains inactive on disk. No dependencies or passes added.
+
+
+## 2026-11-08 — EXPERIENCE image replacement
+
+Owner supplied the purple ruins/path/moon scene for EXPERIENCE only. Store the
+unchanged 969x1624 attachment as experience.png, cover-fit using decoded size
+in a native-resolution texture, include in readiness and dispose on unmount.
+Other panels and effects remain; house.jpg stays preserved but inactive.
+No new dependency or render pass.
+
+
+## 2026-11-08 — CONTACT image replacement
+
+Owner supplied the purple tree/moon/meeting scene for CONTACT only. Store the
+unchanged 969x1624 attachment as contact.png; cover-fit using decoded dimensions
+in a native-resolution texture, include in readiness and dispose on unmount.
+Other panels and effects remain; queue.jpg stays preserved but inactive.
+No dependencies or render passes added.
+
+
+## 2026-11-08 — BLOG image replacement
+
+Owner supplied the purple library/writer/moon scene for BLOG only. Store the
+unchanged 969x1624 attachment as blog.png; cover-fit using decoded dimensions
+in a native-resolution texture, include in readiness and dispose on unmount.
+Other panels/effects remain; man.jpg stays preserved but inactive.
+No dependencies or render passes added.
+
+
+## 2026-11-08 — Remove BLOG and MORE
+
+Owner requested removing BLOG and MORE. Active order is now ABOUT ME, PROJECTS,
+EXPERIENCE, CONTACT, numbered 01–04. Four panels fill the same outer bounds with
+three gaps; preserve each retained image and effect. Keep six logo glyphs, mapping
+them to panel indices [0,1,1,2,3,3]; each panel starts spreading after its final
+source arrives. Keep original transition duration and loader. Keyboard navigation
+wraps over four targets. Remove BLOG texture/loading and the now-unused reference
+atlas/bird loading; retained assets remain on disk. No dependencies added.
+
+
+## 2026-11-08 — Procedural wave menu
+
+Owner requested replacing the four photos with programmatic translucent luminous
+wave ribbons interwoven with centred -90-degree titles. Preserve current panel
+geometry, rounding, responsive orientation, expansion, numbers, arrows and rules.
+Colours: ABOUT ME #957A95, PROJECTS #171C3D, EXPERIENCE #4E214E, CONTACT #AEB0BB
+with Soft Purple. Keep original intro/letter births and keyboard actions.
+
+components/wave-panel.ts provides analytic line families (three sheets, no
+per-line loops/blur passes). Composite back sheets, reusable glyph mask and front
+sheet in the existing fragment shader. The front sheet shades/tints/crosses ink;
+hover adds subpixel lettering displacement. One 1024x512 Canvas2D text atlas is
+rasterized once; no photographic or reference images load. Existing image files
+remain inactive on disk. Transparent native targets retain accessible names.
+
+A smoothed pointer uniform controls local wave bending/light. A capped incremental
+clock pauses hidden/reduced motion; reduced-motion ready rendering sleeps until
+input or resize. Mobile keeps -90-degree type fitted to each existing short card,
+growing as the card opens. No dependencies, additional canvas or render pass.
+
+
+## 2026-11-08 — Continuous liquid-glass rim and stacked titles
+
+Owner requested replacing the unstable faint inner contour-to-edge region with
+liquid glass. Finished cards now use one analytic rounded-box render path across
+the full surface instead of switching between the interior shortcut and legacy
+intro optics. A <=17px rim smoothly refracts procedural waves and background,
+adds subtle chromatic fringe and directional glass light, and blends into the
+interior with smoothstep. Intro/birth rendering remains preserved.
+
+At the existing <960px stacked-layout breakpoint, titles render horizontally and
+fit the card width/height. Desktop titles remain rotated -90 degrees. Keep card
+geometry, controls, colours, motion preferences and single-canvas budgets.
+
+
+## 2026-11-09 — Section navigation through restored fluted panels
+
+Owner approved card activation navigating to corresponding pages under the
+previously disabled fluted assembly, coloured like the selected card, and asked
+for convenient return. Routes: /about, /projects, /experience, /contact.
+Root layout owns the persistent SiteExperience. Card click/Return covers the
+current view with the original 1.15s + 11*0.075s upper-left assembly, commits
+navigation only after coverage, then reverses assembly to reveal the route.
+A temporary transparent WebGL overlay reuses panel-material.ts with an explicit
+coverage alpha and selected display-RGB tint; original background mode defaults
+remain. No fluid simulation runs in the overlay. Dispose it after reveal.
+
+Pages currently contain title, number, colour and a prominent «К меню» button;
+actual section content has not been supplied. Return uses browser back for a
+known menu-origin visit, replace('/') for direct entry, and restores card focus.
+Browser back/forward or external client navigation reveals from a covered frame.
+Repeated activation is gated and content is inert during transitions; focus
+moves to the new page heading on completion. Persistent menu pauses rendering
+while away and resumes ready without replaying intro. Direct section entry skips
+intro/mask rasterization when returning to menu. Section paths are prefetched;
+unknown slugs return 404. Reduced motion swaps without travelling panels; hidden
+frame time is excluded. No dependencies or user content invented.
+
+
+## 2026-11-09 — Resident interactive flutes and immediate activation
+
+Owner supersedes the departing-panels entry transition: selected-colour panels
+now cover, stay fully assembled, dim over 1.2s, then reveal content over 650ms.
+The same renderer remains behind the transparent section page, with original
+128x128 PointerFlow trails, refraction and slow flute drift. Final assembly light
+is zero; pointer movement illuminates/refracts the selected card colour.
+
+К меню fades content for 450ms, then retracts those existing dark panels directly
+to reveal the warm menu. No new covering assembly on return. Pointer/keyboard
+activation starts on primary pointerdown / Enter-or-Space keydown; native click
+remains for assistive activation. Navigation is requested at activation while the
+menu remains visually under the covering panels. Duplicate activation stays gated.
+Direct entry shows assembled dark background; browser history remains functional.
+
+Phase timing is centralized in navigation-timeline.ts with tests for assembled
+dimming/content, direct reverse return, and reduced-motion instantaneous phases.
+Hidden tabs pause; reduced-motion resident background sleeps, with frozen drift
+and no pointer simulation. Renderer/context is released on return to menu.
+This supersedes the prior "uncover section and dispose overlay" implementation.
+
+
+## 2026-11-09 — Locked press / impulse / simultaneous bright return
+
+Owner reported collapse before entry, requested a press impulse and simultaneous
+content fade, full relighting and retraction on return, plus missing corner flutes.
+Freeze the departing menu hover geometry; ignore blur/pointerleave collapse while
+inert. Add a 450ms damped per-card light pulse (disabled for reduced motion).
+Return fade now starts panel retraction immediately and ramps light to one during
+450ms; continuation resumes from that exact geometry, without resetting assembly.
+Keep the menu visible underneath throughout. Transition flute indices remain
+ordered with fractional-cell drift and two guards per side, instead of wrapping
+the staggered indices after a long background visit. Original background path
+retains periodic wrapping. Timeline tests assert continuous return geometry/light.
+
+
+## 2026-11-10 — Kinetic Distortion material
+
+intro-surface.ts factors the previous vertical background sheets into one GLSL
+source. introSheet returns each ribbon band and its slope; introSurface combines
+broad ridges on those same bands into a height/gradient field. Backdrop pattern,
+phases, brightness, pointer bending and half-resolution target remain equivalent.
+rearEnter uses that field to displace mask sampling coordinates before reading
+coverage and packed distance, physically bending/stretching glyph silhouettes.
+Height, normals, broad reflections and a fine bevel shade graphite/silver metal.
+Pointer proximity and entryHover strengthen displacement with a bounded amplitude
+relative to the existing text bounds; native hover sizing remains synchronized.
+
+Foreground labyla retains its geometry. The shared slopes bend its reflections;
+reduced refraction/fringe, translucent transmission and subdued silver contours
+replace the previous cyan entry highlights. Loading and flight materials retain
+their existing appearance. No additional textures, passes, assets or dependencies.
+The existing wavesTime freezes under reduced motion and pauses while hidden.
+Mask antialiasing is retained rather than derivatives inside conditional
+refraction samples, avoiding rectangular artifacts at the ENTER sampling bounds.
+
+
+## 2026-11-10 — Slightly brighter background waves
+
+Owner requested slightly brighter background waves. Increase only the neutral
+backdrop gain from .65 to .78 (+20%); retain wave geometry, motion, pointer
+response, shared Kinetic Distortion field and all text/card materials.
+
+
+## 2026-11-10 — Two additional diagonal waves
+
+Owner requested two diagonal background waves in addition to the existing three
+vertical sheets. Add opposing 45-degree sheets to the shared intro surface and
+backdrop, retaining the existing per-wave brightness, phases and vertical waves.
+Aspect-correct diagonal coordinates preserve the angle on mobile; their slopes
+are transformed back into screen UV space for aligned ENTER/glass reflections.
+Reuse the same clock, smooth pointer reaction, reduced-motion gate and render
+passes. No new textures or dependencies.
+
+
+## 2026-11-10 — Four waves and restored ENTER hover glow
+
+Owner requested two vertical and two diagonal waves, plus the earlier ENTER
+hover glow. Remove the third reflected vertical sheet from both backdrop and
+shared text surface. Restore the 8-to-22px distance-based diffuse halo using
+the existing hover/focus spring, in silver to match the current metal. Fade its
+tail smoothly to zero before the sampling bounds to avoid a rectangular edge.
+Keep text bounds, deformation, brightness, native input and entry timings.
