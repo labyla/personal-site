@@ -10,7 +10,8 @@ export const ribbonShader = `
     float line = 1.0 - smoothstep(0.04, 0.04 + aa, lineDistance);
     float envelope = exp(-band * band * 1.7);
     float crest = exp(-pow((band + 0.55) * 8.0, 2.0));
-    return vec2(line * envelope, envelope * 0.12 + crest * 0.45);
+    float halo = exp(-pow((band + 0.55) * 3.0, 2.0));
+    return vec2(line * envelope, envelope * 0.12 + crest * 0.85 + halo * 0.14);
   }
 `;
 

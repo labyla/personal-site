@@ -359,6 +359,12 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
           float amplitude = min(target.x, target.y) * 0.075;
           local -= vec2(medium.x - 0.24, medium.y * 0.035)
             * amplitude * strength * (1.0 - vapor);
+          // Refract the contour with the live fluid backdrop, using its existing
+          // clock/pointer field rather than introducing another noise animation.
+          float water = texture2D(backdrop, uv).g;
+          float waterNext = texture2D(backdrop, uv + vec2(5.0) / resolution).g;
+          local -= vec2(water - 0.12, (waterNext - water) * 3.0)
+            * min(target.x, target.y) * 0.06 * panelMotion * (1.0 - vapor);
           vec2 source = enterSourceRect.xy + local / target * enterSourceRect.zw;
           vec2 sampleUv = source / resolution;
           vec2 stepUv = vec2(0.75) / resolution;
@@ -370,8 +376,12 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
             + texture2D(enterWordmark, sampleUv - vec2(0.0, stepUv.y)).gb) * 0.15;
           float d = (dot(packed, vec2(255.0, 255.0 / 256.0)) - 128.0)
             * min(target.x / enterSourceRect.z, target.y / enterSourceRect.w);
-          float softness = mix(1.0, 10.0, vapor);
-          float coverage = mix(mask.r, 1.0 - smoothstep(-softness, softness, d), smoothstep(0.0, 0.2, vapor));
+          float edgeSoftness = clamp(min(target.x, target.y) * 0.035, 1.5, 4.5)
+            * (1.0 + water * 0.65);
+          float softness = mix(0.8, 10.0, vapor);
+          // Keep the lettering crisp; only its lighting and evaporation soften.
+          float coverage = mix(mask.r, 1.0 - smoothstep(-softness, softness, d),
+            smoothstep(0.0, 0.2, vapor));
           float reveal = smoothstep(0.05, 1.0, entryProgress) * pow(1.0 - vapor, 2.0);
           vec3 normal = normalize(vec3(-medium.yz * vec2(0.045, 0.028) * strength, 1.0));
           float reflection = dot(normal, normalize(vec3(-0.6, 0.8, 1.1)));
@@ -381,22 +391,21 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
           float crest = pow(clamp(medium.x, 0.0, 1.0), 1.6);
           vec3 metal = mix(vec3(0.035, 0.038, 0.044), vec3(0.68, 0.70, 0.73), silver);
           metal += vec3(0.52, 0.53, 0.55) * crest * (0.7 + entryHover * 0.2);
-          // Thin bevel and a darker inset give depth to the metal.
-          float bevel = exp(-abs(d + 0.7) / 1.3);
-          metal += vec3(0.22) * bevel * (0.4 + reflection * 0.6);
-          metal *= 1.0 - exp(-abs(d + 3.0) / 1.5) * 0.16;
+          // Broad soft highlights merge the metal into its watery surroundings.
+          float bevel = exp(-abs(d + 0.7) / edgeSoftness);
+          metal += vec3(0.10) * bevel * (0.4 + reflection * 0.6);
           vec3 color = mix(base, metal, coverage * reveal);
-          float rim = exp(-pow(d / 1.1, 2.0));
+          float rim = exp(-pow(d / edgeSoftness, 2.0));
           float glowDistance = max(d, 0.0);
           float glow = exp(-glowDistance / mix(8.0, 22.0, entryHover))
             * (1.0 - smoothstep(48.0, 96.0, glowDistance));
           vec3 hoverLight = vec3(0.11, 0.12, 0.135) * glow * entryHover * 1.8;
-          return color + (vec3(0.12) * rim + hoverLight) * reveal;
+          return color + (vec3(0.035) * rim + hoverLight) * reveal;
         }
 
         vec3 background(vec2 uv) {
           if (panelMode > 0.5) {
-            vec3 base = texture2D(backdrop, uv).rgb * 0.35;
+            vec3 base = texture2D(backdrop, uv).rgb * 0.35 * mix(1.0, 0.45, titleVisibility);
             if (flutedBackgroundEnabled > 0.5) base = texture2D(panels, uv).rgb;
             return rearEnter(uv, base);
           }
@@ -519,7 +528,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
                 vec2 sampleUv = (p + normal * edge * 12.0) / resolution;
                 vec2 fringe = normal * edge * 1.5 / resolution;
                 vec3 refracted = vec3(texture2D(backdrop, sampleUv + fringe).r,
-                  texture2D(backdrop, sampleUv).g, texture2D(backdrop, sampleUv - fringe).b) * 0.35;
+                  texture2D(backdrop, sampleUv).g, texture2D(backdrop, sampleUv - fringe).b) * 0.35 * mix(1.0, 0.45, titleVisibility);
                 vec3 tint = mix(panelTint(i), vec3(0.85, 0.88, 0.95), 0.25);
                 float light = 0.35 + 0.65 * max(dot(normal, normalize(vec2(-0.55, 0.85))), 0.0);
                 vec3 glass = mix(surfaceColor, surfaceColor * 0.55 + refracted * 0.6 + tint * 0.06, edge);
@@ -627,21 +636,24 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
     if (panelScene && panelMaterial) panelScene.add(new Mesh(geometry, panelMaterial));
     const backdropMaterial = createWaveBackgroundMaterial({
       resolution: uniforms.resolution, wavesTime: uniforms.wavesTime,
+      viewSize: uniforms.viewSize, entryProgress: uniforms.entryProgress,
       cardPointer: uniforms.cardPointer, panelMotion: uniforms.panelMotion,
     });
     backdropScene.add(new Mesh(geometry, backdropMaterial));
     let backdropDirty = true;
     let lastBackdropTime = -1;
     let lastBackdropMotion = -1;
+    let lastBackdropEntry = -1;
     const lastBackdropPointer = new Vector2(-10000, -10000);
     const renderFrame = () => {
-      if (backdropDirty || lastBackdropTime !== uniforms.wavesTime.value || lastBackdropMotion !== uniforms.panelMotion.value || !lastBackdropPointer.equals(uniforms.cardPointer.value)) {
+      if (backdropDirty || lastBackdropEntry !== uniforms.entryProgress.value || lastBackdropTime !== uniforms.wavesTime.value || lastBackdropMotion !== uniforms.panelMotion.value || !lastBackdropPointer.equals(uniforms.cardPointer.value)) {
         renderer.setRenderTarget(backdropTarget);
         renderer.render(backdropScene, camera);
         renderer.setRenderTarget(null);
         backdropDirty = false;
         lastBackdropTime = uniforms.wavesTime.value;
         lastBackdropMotion = uniforms.panelMotion.value;
+        lastBackdropEntry = uniforms.entryProgress.value;
         lastBackdropPointer.copy(uniforms.cardPointer.value);
       }
       if (panelScene && panelTarget && buildStart !== undefined) {
@@ -996,15 +1008,10 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
     <main ref={accordionRef} className="accordion-controls" aria-label="Основной контент" aria-hidden="true">
       {PANEL_TITLES.map((title, index) => (
         <button key={index} className="accordion-panel" style={{ "--card-color": SITE_SECTIONS[index].color } as React.CSSProperties} type="button" disabled aria-hidden="true"
-          aria-label={`${String(index + 1).padStart(2, "0")} — ${title}`} aria-expanded="false">
+          aria-label={title} aria-expanded="false">
           <span className="panel-chrome" aria-hidden="true">
-            <span className="panel-number">{String(index + 1).padStart(2, "0")}</span>
-            <svg className="panel-arrow" viewBox="0 0 28 28" fill="none">
-              <path d="M6 22 22 6M7 6h15v15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />
-            </svg>
             <span className="panel-body">
               <span className="panel-title">{title}</span>
-              <span className="panel-rule" />
             </span>
           </span>
         </button>

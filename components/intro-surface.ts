@@ -32,7 +32,7 @@ export const introSurfaceShader = `
     float proximity = exp(-dot(delta, delta) * 14.0) * panelMotion;
     float reaction = proximity * sin(point.x * 5.0 + wavesTime * 0.7) * 0.035;
     vec3 sheet = introSheet(point + vec2(0.0, direction * 0.16),
-      direction > 0.0 ? 2.1 : 5.6, reaction);
+      direction > 0.0 ? 4.3 : 2.0, reaction);
     sheet.yz = vec2(sheet.y - direction * sheet.z, direction * sheet.y + sheet.z)
       * 0.707107 * aspect;
     return sheet;
@@ -45,8 +45,9 @@ export const introSurfaceShader = `
   vec3 introSurface(vec2 uv) {
     vec2 point = introPoint(uv);
     float reaction = introReaction(point);
-    vec3 a = introRidge(introSheet(point + vec2(0.0, 0.25), 1.3, reaction));
-    vec3 b = introRidge(introSheet(point + vec2(0.18, -0.28), 3.4, reaction));
+    // Start the vertical pair near the quarter points, clear of the diagonals.
+    vec3 a = introRidge(introSheet(point + vec2(0.0, 0.25), 3.141593, reaction));
+    vec3 b = introRidge(introSheet(point + vec2(0.18, -0.28), 5.5, reaction));
     vec3 surface = a * 0.75 + b * 0.65;
     return vec3(surface.x, surface.z, -surface.y)
       + introRidge(introDiagonalSheet(uv, 1.0)) * 0.35

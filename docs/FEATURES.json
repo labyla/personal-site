@@ -94,18 +94,14 @@
       "id": "F-004",
       "priority": 4,
       "area": "transition",
-      "title": "Four procedural wave cards with vertical typography",
-      "user_visible_behavior": "ABOUT ME, PROJECTS, EXPERIENCE and CONTACT retain existing geometry and controls, with centred -90-degree titles and live thin glowing wave ribbons behind and over the lettering. Each uses its owner-specified palette; pointer/hover softly bend waves and lettering. No photos are loaded. Finished cards have a continuous refracting liquid-glass rim; stacked layout below 960px uses horizontal centred titles, desktop keeps rotated titles.",
+      "title": "Four coloured wave menu cards",
+      "user_visible_behavior": "Four dark cards show the previous coloured ribbon waves, strong primary crests, readable titles and no icons/numbers/rules. The overall background uses smooth silver flowing forms.",
       "acceptance_criteria": [
-        "Preserve four-card bounds, rounded corners, responsive orientation, expansion, numbering, arrows, minimal rules and native accessible actions.",
-        "Preserve the existing loading/ENTER/six-glyph-to-four-panel transition and readiness gating.",
-        "Render readable centred titles: horizontal below 960px, rotated -90 degrees on desktop with waves behind and over the letters; keep deformation subtle.",
-        "Use ABOUT ME #957A95, PROJECTS #171C3D, EXPERIENCE #4E214E and CONTACT #AEB0BB with Soft Purple.",
-        "Generate waves programmatically in the existing WebGL context; no photographic assets or static reference images.",
-        "Smooth pointer-driven local displacement/light and continuous slow motion with bounded time steps.",
-        "Pause motion and stop idle ready rendering under prefers-reduced-motion; native input and resize still render.",
-        "Keep one visible canvas, bounded framebuffer resolution, hidden-tab pause and deterministic cleanup.",
-        "Shade the finished card in one continuous path; blend its refracting liquid-glass rim smoothly into the procedural interior without an inner fast-path seam."
+        "Preserve four-card bounds, rounded corners, responsive orientation, expansion and native accessible actions. No numbering, bottom rules or link-arrow icons.",
+        "Restore previous wave-panel.ts ribbons, original card hues and strengthened primary crests.",
+        "Retain readable desktop vertical/mobile horizontal titles.",
+        "Preserve smooth pointer response, expansion and native navigation.",
+        "Use existing render budget, hidden-tab pause and reduced-motion freeze."
       ],
       "verification": [
         "docker compose run --rm app npm test",
@@ -161,9 +157,17 @@
         "2026-11-08 BLOG replaced with unchanged 969x1624 owner PNG in a native-resolution proportional-cover texture. Docker baseline 30 tests/typecheck and final typecheck/build passed. Desktop/mobile verified image and no overflow/errors/warnings.",
         "2026-11-08 BLOG/MORE removed, including unused atlas/loading resources. Docker tests 30/30, typecheck/build passed. Updated tests verify four-panel bounds/gaps and six-source destinations/arrival gates. Internal browser desktop/mobile verified exactly four panels, preserved images, wraparound keyboard navigation, expansion and no overflow/errors/warnings.",
         "2026-11-08 wave redesign: Docker tests 30/30/typecheck/build passed. Desktop/mobile/short reduced-motion viewport verified centred rotated titles, procedural layers, native navigation and no overflow/errors. No photo resource requests. GPU sample 1.9815ms/frame; reduced-motion wavesTime unchanged and zero draws over 120 frames. Proof: /private/tmp/labyla-wave-menu-desktop.jpg and /private/tmp/labyla-wave-menu-mobile.jpg.",
-        "2026-11-08 continuous rim and horizontal stacked typography: Docker 30 tests/typecheck/build passed. Desktop/mobile/short screen, expansion/collapse, no overflow/errors verified. GPU sample 0.9794ms/frame; live reduced motion frozen with zero draws over 120 frames."
+        "2026-11-08 continuous rim and horizontal stacked typography: Docker 30 tests/typecheck/build passed. Desktop/mobile/short screen, expansion/collapse, no overflow/errors verified. GPU sample 0.9794ms/frame; live reduced motion frozen with zero draws over 120 frames.",
+        "2026-11-10: reused preserved Cinematic Light Beams optics via cinematicBeamsShader and aurora-panel.ts. Baseline/final Docker tests 35/35, typecheck/build passed. Browser verified desktop idle/hover, PROJECTS entry/return, mobile 390x844 without overflow, and ArrowRight/Escape input. Desktop RAF median 16.7ms/p95 17.3ms; no captured errors/warnings. Screenshots: /private/tmp/labyla-aurora-menu-desktop.jpg; /private/tmp/labyla-aurora-menu-mobile.jpg.",
+        "Aurora final checks: reduced-motion ready frames were byte-identical in separate captures; viewport/media overrides reset. Docker validate-template/check-handoff and git diff --check passed.",
+        "2026-11-10: removed card number/bottom rule markup and unused CSS; title-only accessible names. Existing arrows now stay centred at the top, including expanded states (all centre errors <.01px in desktop 1280x720 and mobile 390x844). Mobile ArrowRight/Escape passed, no overflow or captured errors/warnings. Baseline Docker tests 35/35 and typecheck passed; final production build including TypeScript passed. Screenshots: /private/tmp/labyla-minimal-menu-desktop.jpg and /private/tmp/labyla-minimal-menu-mobile.jpg.",
+        "2026-11-10: matte small-wave menu treatment: soft low-contrast bands, broad dim crests, charcoal base and static frost grain below text. Page wave shader unchanged. Baseline Docker 35 tests/typecheck and final production build including TypeScript passed.",
+        "2026-11-10: removed link icons/CSS; amplified primary ribbon crests and their halo only. Fine lines unchanged. Menu backdrop and rim-refraction intensity fade to 12%; intro unaffected. Baseline tests 35/35/typecheck and final build passed. Browser desktop/mobile 390x844, ArrowRight/Escape, zero icons/no overflow/errors verified. Screenshot: /private/tmp/labyla-dim-backdrop-bright-crests.jpg.",
+        "2026-11-11: silver-panel.ts applies shared reference field inside cards; removed grain from shared shader. Baseline 35 tests/typecheck and build passed. Browser desktop/mobile390x844, ArrowRight/Escape, readable text and no overflow/errors/warnings verified. Desktop RAF median6.9ms/p95 7.3ms. Screenshot: /private/tmp/labyla-smooth-silver-cards-desktop.jpg.",
+        "2026-11-11: five-tap 10px material blur fades with hover/focus spring; restored original normalized tint hues. Baseline 35 Docker tests/typecheck and build passed. Browser desktop/mobile390x844 verified blur/focus, ArrowRight/Escape and no overflow/errors/warnings. RAF median6.9ms/p95 7.2ms. Screenshots: /private/tmp/labyla-coloured-blur-cards-desktop.jpg and /private/tmp/labyla-coloured-blur-cards-mobile.jpg.",
+        "2026-11-11: restored wavePanelShader; silver reference effect now belongs to the shared intro/menu backdrop. Baseline35 tests/typecheck, final build and browser desktop/mobile390x844 entry/ArrowRight/Escape passed without overflow/errors/warnings. Screenshots: /private/tmp/labyla-fluid-background-intro.jpg and /private/tmp/labyla-fluid-background-wave-menu.jpg."
       ],
-      "notes": "Shared mountain stage reverted by owner. Original individual JPEGs and reference redesign restored; mountain-only assets/generator removed. Physical-device GPU/touch performance unverified."
+      "notes": "Current aurora-card trial supersedes the wave-card look. Previous wave shader and photo assets are preserved inactive. Physical-device GPU/touch performance remains unverified."
     },
     {
       "id": "F-005",
@@ -271,7 +275,8 @@
         "Section content remains title/number/return shell until supplied.",
         "Prevent inert-induced departure collapse and show a damped press impulse except under reduced motion.",
         "Keep guard flutes ordered and fully covering corners after long background drift.",
-        "Use default transition cursor; menu hover, keyboard and card activation are available from return start and can supersede the reverse animation."
+        "Use default transition cursor; menu hover, keyboard and card activation are available from return start and can supersede the reverse animation.",
+        "Section-page glass flutes bend into broad smooth waves with matching refraction normals and subtle reflections; preserve readable content, section colours and transition continuity."
       ],
       "verification": [
         "Docker npm test/typecheck/build",
@@ -286,7 +291,9 @@
         "2026-11-09 revised scenario: 33/33 Docker tests, typecheck/build passed. Browser phase/GL-uniform traces verified fully assembled dimming, content fade, resident background, direct reverse return and pointerdown activation before release. Pointer trails observed. Reduced motion froze clocks/flow with zero draws over 120 frames; mobile no overflow.",
         "2026-11-09: press width unchanged (510.2084px), visible impulse, simultaneous fading/light/retraction sampled, all corner alphas 255 at drift 0/6.6/93/600/10000s. Docker 33 tests/typecheck/build passed; mobile reduced-motion return/focus verified.",
         "2026-11-10: removed separate content-in phase. Docker 34 tests/typecheck/build passed. Browser dim traces panel light/content opacity: 1/0 -> .503/.486 -> .00006/.9998; background 0/1.",
-        "2026-11-10 return input: 35 Docker tests/typecheck/build passed; default cover cursor verified. At uncover buildTime=1.059 of 1.975, actual pointer click immediately started new cover and reached ABOUT ME. Keyboard activation during fade-out reached CONTACT; subsequent К меню returned to root ready menu. Mobile reduced motion no overflow/errors/warnings."
+        "2026-11-10 return input: 35 Docker tests/typecheck/build passed; default cover cursor verified. At uncover buildTime=1.059 of 1.975, actual pointer click immediately started new cover and reached ABOUT ME. Keyboard activation during fade-out reached CONTACT; subsequent К меню returned to root ready menu. Mobile reduced motion no overflow/errors/warnings.",
+        "2026-11-11: coverMode panel coordinate now bends smoothly; analytic slope controls refraction normal, with subdued reflections/chromatic rim. Original12 panels/guard cells/timing retained. Baseline35 Docker tests/typecheck and build passed. Desktop PROJECTS visual inspection passed without errors/warnings. Screenshot: /private/tmp/labyla-wavy-section-panels.jpg.",
+        "Wavy section panels: internal-browser PROJECTS -> menu -> EXPERIENCE passed; mobile390x844 reached resident background without overflow/errors. Reduced-motion captures identical; viewport/media reset. Docker validate-template/check-handoff and diff check passed. Screenshot: /private/tmp/labyla-wavy-section-mobile.jpg."
       ],
       "notes": "Supersedes the earlier entry-uncover/dispose transition. Native history remains functional; on-page К меню performs the explicit content-fade/retract choreography. Actual section content pending."
     },
@@ -295,7 +302,7 @@
       "priority": 1,
       "area": "visuals",
       "title": "Muted interactive wave backdrop outside content routes",
-      "user_visible_behavior": "Intro and menu show two vertical and two diagonal muted white ribbon waves responding to pointer position. The same sheets affect Kinetic Distortion lettering. Aurora is inactive. Content pages retain selected-colour flutes.",
+      "user_visible_behavior": "Shared fluid backdrop matches cyan/deep-teal loader stripes, then smoothly turns silver as ENTER appears. Menu retains subdued silver behind coloured wave cards. Section flutes unchanged.",
       "acceptance_criteria": [
         "Reuse procedural card ribbon pattern with lower brightness.",
         "Smooth pointer bending and glow; no static images.",
@@ -315,7 +322,11 @@
         "2026-11-10: background field and pointer rotated 90 degrees. Docker baseline 35 tests/typecheck and final build passed; desktop/mobile vertical composition verified without overflow/errors/warnings.",
         "2026-11-10: neutral background ribbon gain .65 -> .78 (+20%) at owner request. Baseline 35 Docker tests/typecheck and final production build passed. Internal browser desktop/mobile 390x844: brighter waves, no overflow/errors/warnings. Screenshot: /private/tmp/labyla-brighter-background-waves.jpg.",
         "2026-11-10: added two opposing aspect-correct 45-degree sheets while preserving all three vertical waves and .78 brightness. Shared sheet slopes drive ENTER/glass reflections. Baseline/final Docker tests 35/35, typecheck/build passed. Internal browser desktop and 390x844 mobile verified; no overflow or shader warnings/errors. Desktop RAF median 16.7ms/p95 17.2ms. Screenshots: /private/tmp/labyla-five-waves-desktop.jpg and /private/tmp/labyla-five-waves-mobile.jpg.",
-        "2026-11-10: removed third vertical sheet from backdrop/shared text surface; exactly two vertical and two diagonal waves remain. Brightness/motion preserved. Baseline/final Docker tests 35/35, typecheck and production build passed; internal browser desktop/mobile inspection passed without overflow or errors/warnings."
+        "2026-11-10: removed third vertical sheet from backdrop/shared text surface; exactly two vertical and two diagonal waves remain. Brightness/motion preserved. Baseline/final Docker tests 35/35, typecheck and production build passed; internal browser desktop/mobile inspection passed without overflow or errors/warnings.",
+        "2026-11-10: initial phases redistributed to avoid a dense central knot: vertical phases pi/5.5, diagonal phases 4.3/2.0. Mid-height vertical centres at time zero are now 25.0%/77.9% width. Shared text/backdrop field stays aligned. Baseline 35 tests/typecheck and final build (including TypeScript) passed. Internal browser verified time-zero desktop/mobile and ordinary mobile motion without overflow/errors/warnings. Screenshots: /private/tmp/labyla-wave-start-spread-desktop.jpg and /private/tmp/labyla-wave-start-spread-mobile.jpg.",
+        "2026-11-11: inspected reference contact canvas/public shader; adapted nested simplex/four-octave field and static grain to silver menu background. Same render target/clock; cache tracks menu crossfade. Baseline 35 Docker tests/typecheck and build passed. Browser intro/menu/mobile390x844 and ArrowRight/Escape verified without overflow or shader errors/warnings. Screenshot: /private/tmp/labyla-silver-grain-menu-desktop.jpg.",
+        "2026-11-11: exact loader swatches/diagonal gradient tint loading backdrop; entryProgress desaturates to silver in sync with ENTER. Backdrop cache tracks entry progress for reduced-motion updates. Baseline35 Docker tests/typecheck and build passed. Browser loading/waiting screenshots verified cyan then silver, no shader errors/warnings. Screenshots: /private/tmp/labyla-cyan-loading-background.jpg; /private/tmp/labyla-silver-enter-background.jpg.",
+        "2026-11-11: backdrop frequency1.35x, narrower field transfer (.08,.76) and .04 input lift improve edge clarity and coverage without grain or extra samples. Loading/ENTER palettes and card waves preserved. Baseline35 tests/typecheck and build passed. Browser loading/waiting screenshots verified denser cyan then silver forms without errors/warnings. Screenshots: /private/tmp/labyla-dense-fluid-loading.jpg and /private/tmp/labyla-dense-fluid-enter.jpg."
       ],
       "notes": "Half-CSS-resolution target; shared analytic ribbon function and smoothed pointer/time uniforms. Physical-device performance unverified. 2026-11-10: neutral white at .65 ribbon tint, modestly brighter than prior coloured backdrop; motion and interaction unchanged. 2026-11-10: background UV and pointer coordinates rotate together by 90 degrees; card shader unchanged."
     },
@@ -330,7 +341,8 @@
         "Replace cyan ENTER fill with restrained silver/graphite gradients, depth, bevels and highlights; give labyla translucent silver glass contours.",
         "Use the same procedural sheet phases for background ribbons, true ENTER mask deformation and text reflections; use no static lettering images.",
         "Keep smooth continuous motion and local pointer/hover response with readable text; freeze the wave field under reduced motion.",
-        "Preserve one visible canvas, bounded resolution, mobile containment, hidden-tab pause and existing cleanup; add no dependencies or render passes."
+        "Preserve one visible canvas, bounded resolution, mobile containment, hidden-tab pause and existing cleanup; add no dependencies or render passes.",
+        "Blend ENTER into the watery backdrop with crisp antialiased contours, soft subdued rim lighting and live backdrop refraction, while keeping it readable and preserving native bounds."
       ],
       "verification": [
         "docker compose run --rm app npm test",
@@ -348,7 +360,9 @@
         "Desktop waiting RAF sample: median 16.7ms, p95 17.2ms across 119 intervals; physical-device GPU/touch performance remains unverified.",
         "Screenshots: /private/tmp/labyla-kinetic-hover.jpg; /private/tmp/labyla-kinetic-mobile.jpg.",
         "Docker validate-template/check-handoff and git diff --check passed.",
-        "2026-11-10: restored diffuse hover/focus halo using existing spring and earlier 8-to-22px distance falloff, recoloured silver. Smooth tail cutoff avoids sampling-boundary rectangles. Browser verified hover glow, leave fade and mobile keyboard focus glow. Screenshot: /private/tmp/labyla-four-waves-enter-glow.jpg. Docker tests 35/35, typecheck/build passed."
+        "2026-11-10: restored diffuse hover/focus halo using existing spring and earlier 8-to-22px distance falloff, recoloured silver. Smooth tail cutoff avoids sampling-boundary rectangles. Browser verified hover glow, leave fade and mobile keyboard focus glow. Screenshot: /private/tmp/labyla-four-waves-enter-glow.jpg. Docker tests 35/35, typecheck/build passed.",
+        "2026-11-11: softened ENTER SDF coverage, removed hard inset and reduced/broadened bevel/rim. Added gentle contour displacement from two live backdrop samples. Baseline35 Docker tests/typecheck and build passed. Browser desktop/mobile390x844 verified readability, native Tab/Enter and no overflow/errors/warnings. Screenshot: /private/tmp/labyla-soft-water-enter.jpg.",
+        "2026-11-11: restored crisp mask coverage in waiting state, keeping soft bevel/rim and fluid distortion; evaporation still softens normally. Baseline35 tests/typecheck and build passed. Browser desktop/mobile390x844 verified no overflow/errors, native keyboard input and improved readability. Screenshot: /private/tmp/labyla-crisp-water-enter.jpg."
       ],
       "notes": "Owner visual review pending. No commit, push or deployment; no new dependencies, images or render passes."
     }

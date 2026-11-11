@@ -12,7 +12,7 @@ original sizing and activation remain; Kinetic Distortion material is described 
 Current backdrop (2026-11-10): intro and menu use slightly brighter white interactive
 procedural waves rotated 90 degrees into vertical ribbons; aurora/beams are inactive. Content routes retain selected-colour flutes.
 
-Current behavior (2026-11-08): four procedural wave cards with vertical typography, individual purple/navy/grey colours and pointer interaction; prior photos are inactive. Geometry, intro, expansion and accessible controls remain.
+Current cards (2026-11-10): four cards use the former aurora/Cinematic Light Beams effect in their individual purple/navy/grey palettes. Wave-card source is preserved inactive. Geometry, typography, intro, expansion and accessible controls remain.
 
 
 ## Summary
@@ -503,3 +503,161 @@ shared text surface. Restore the 8-to-22px distance-based diffuse halo using
 the existing hover/focus spring, in silver to match the current metal. Fade its
 tail smoothly to zero before the sampling bounds to avoid a rectangular edge.
 Keep text bounds, deformation, brightness, native input and entry timings.
+
+
+## 2026-11-10 — Aurora material trial for menu cards
+
+Owner requested trying the earlier northern-lights background inside menu cards
+instead of their waves. Reuse the preserved Cinematic Light Beams equations:
+two moving difference-blended gradient layers, five-tap directional blur,
+saturation and corner mask. Extract those optics as shared GLSL while retaining
+the original background factory. aurora-panel.ts applies them in card-local
+coordinates, with each card's existing palette, slow time offset and smooth
+pointer distortion/light. Titles retain their orientation, size, reveal and
+subtle hover motion; the single continuous glass-rim path still shades the
+material during births and in ready mode. Intro waves/ENTER and section flutes
+are unchanged. Existing wavesTime, visibility pause and reduced-motion gates
+control the effect. No added textures, render passes or dependencies. Preserve
+wave-panel.ts inactive for comparison.
+
+
+## 2026-11-10 — Spread the initial wave phases
+
+Owner reported that the four backdrop waves bunch up in the centre at startup.
+Change only their initial phases: vertical pair 1.3/3.4 -> pi/5.5, diagonals
+2.1/5.6 -> 4.3/2.0. At time zero the vertical sheet centre lines at mid-height
+move from about 49.6%/56.5% to 25.0%/77.9% of viewport width; diagonal crests
+also clear the centre. Use matching phases for backdrop and shared text surface.
+Keep the two vertical/two diagonal count, amplitudes, speed, brightness, hover
+glow, native entry, card rendering and reduced-motion behavior. No extra work
+or render passes per frame.
+
+
+## 2026-11-10 — Minimal menu chrome
+
+Owner requested removing card numbers and bottom rules and moving the link icon
+to the top centre. Remove those decorative DOM nodes and their unused CSS,
+and use title-only accessible button names. Position each existing arrow at
+left:50% with translateX(-50%); preserve its small upward hover movement and
+light, responsive size and top padding. Geometry, titles, colours, expansion
+and navigation remain unchanged.
+
+
+## 2026-11-10 — Matte small-wave menu treatment
+
+Owner requested distinguishing cards from the page waves with a matte treatment.
+Change only wave-panel.ts: fewer, softer fine bands, wider/dimmer crests, reduced
+line contrast, a lifted charcoal surface and subtle static frost grain. Composite
+the light under the text to preserve readability. Keep card palettes, movement,
+pointer response, geometry and centred arrows. Page/intro wave shaders untouched.
+No additional render passes, assets or dependencies.
+
+
+## 2026-11-10 — Separate menu and backdrop waves
+
+Owner requested a strongly subdued menu backdrop, stronger primary wave light
+and no link icons. Fade backdrop sampling to 12% as menu titles reveal, including
+the card-rim refraction path. Intro/loading retain full backdrop intensity.
+Increase only card ribbon crests (.45 -> .85) and add their soft halo (.14);
+fine-line and secondary envelope weights stay unchanged. Remove arrow SVGs and
+unused arrow CSS. Preserve card geometry, text, input and navigation.
+
+
+## 2026-11-11 — Silver grainy menu backdrop from contact reference
+
+Owner supplied https://niksoriginals.in/ and its contact-block screenshot.
+Inspected the rendered contact canvas and public PaperShader implementation in
+/_next/static/chunks/26etbyo8f8jx0.js. Adapted its nested simplex/four-octave field
+and grain-driven colour-stop mapping in menu-grain.ts, replacing blue/cyan/violet
+stops with neutral graphite/silver. Use analytic static grain instead of a new
+noise texture. Existing half-resolution target, paused clock and motion preference
+are reused. Menu reveal crossfades the backdrop; cache includes that reveal.
+Intro retains its old wave field. Card shader/layout/controls are untouched.
+Menu sampling uses .35*.45 gain to keep silver forms subdued behind the cards.
+No extra renderer/pass, asset dependency or runtime reference-site requests.
+
+
+## 2026-11-11 — Smooth reference effect inside menu cards
+
+Owner requested applying the new silver reference effect to the cards instead
+of ribbons, removing its granular appearance. Extract shared silverField from
+menu-grain.ts and remove the hash grain layer. silver-panel.ts samples this
+continuous field with unique card rotations/phases and gentle pointer warp;
+white titles composite last. The shared backdrop is also smooth. Preserve
+geometry, controls, intro and paused/reduced-motion clock. Existing wave-panel.ts
+remains inactive for comparison. No new textures, dependencies or render passes.
+
+
+## 2026-11-11 — Defocused idle cards with original colours
+
+Owner requested blurred inactive cards and the earlier individual colours.
+Apply a five-tap material-only blur with a 10px idle sampling radius, shrinking
+continuously with the existing hover/focus spring. Composite titles afterward
+so they remain sharp. Restore per-card original tint hues (#957A95, #171C3D,
+#4E214E, #AEB0BB), normalizing peak intensity to retain visible navy/purple light.
+No blur on menu text, no backdrop edits, no new passes/textures/dependencies.
+
+
+## 2026-11-11 — Shared fluid backdrop, restored wave cards
+
+Owner requested applying the smooth reference material to the overall background
+on both intro and menu, restoring the previous wave menu. wave-background.ts
+now samples silverMenu throughout loading/ENTER/menu with subtle smoothed pointer
+warp. Removed the obsolete menuReveal uniform/cache state and ribbon blending.
+Preserve the subdued menu intensity and existing lifecycle/resolution budget.
+Restore wavePanelShader, retaining original colours, strong primary crests and
+minimal title-only chrome. silver-panel.ts remains inactive for comparison.
+No new texture/render pass/dependency; section-route flutes stay unchanged.
+
+
+## 2026-11-11 — Loading palette fades to silver with ENTER
+
+Owner requested the shared fluid backdrop to match loader stripes until ENTER
+appears. Reuse exact cyan/deep-teal swatches and the same diagonal viewSize
+gradient. Mix coloured field to its neutral silver using the same
+smoothstep(.05,1,entryProgress) as rear ENTER reveal. Pass existing entryProgress
+and viewSize uniforms to the backdrop; include entry progress in its cache key
+so colour changes even when the reduced-motion wave clock is frozen. Menu and
+skipIntro remain fully silver. Geometry, motion, cards and timing unchanged.
+
+
+## 2026-11-11 — Sharper, denser shared fluid backdrop
+
+Owner requested less blur and more spatial frequency to fill empty regions.
+Increase only backdrop sampling frequency to 1.35x, narrow the field transfer
+from smoothstep(.1,.9) to (.08,.76), and lift the field threshold input by .04
+for slightly broader coverage. Retain continuous noise (no grain), all palette
+transition logic, movement speed, card waves and rendering budgets. No extra
+samples or shader passes.
+
+
+## 2026-11-11 — Watery ENTER contours
+
+Owner requested soft ENTER boundaries matching the fluid backdrop. Replace
+sharp mask coverage with a size-aware signed-distance fade (1.5–4.5px baseline),
+modulated by live backdrop height. Two backdrop samples also gently refract the
+contour; reuse existing clock and pointer field, freezing displacement with
+reduced motion. Broaden/dim the hard bevel/rim and remove the dark inset line.
+Keep text dimensions, foreground labyla, hover halo, native bounds and entry
+timing. No extra render pass, texture or noise simulation.
+
+
+## 2026-11-11 — Crisp ENTER with soft watery lighting
+
+Owner liked the fluid treatment but found the lettering too blurred. Restore
+antialiased mask coverage for the visible ENTER silhouette; keep soft bevel/rim
+lighting and backdrop-driven contour refraction. Blend to distance-based softness
+only during the existing evaporation. No changes to labyla, sizing, native input,
+water field, palette transitions or animation timings.
+
+
+## 2026-11-11 — Wavy glass panels on section pages
+
+Owner supplied a curved/fluted glass reference and requested wavy page panels.
+In coverMode only, bend the shared across-panel coordinate with two broad slow
+sine curves. Use its analytic derivative for curved refraction normals. Keep
+the same 12-cell partition/guard panels, assembly/retraction timing and pointer
+flow. Add low-key directional reflections and faint chromatic edge light so
+curvature remains visible at idle. Existing section tint/readable content stay.
+Intro/menu materials and disabled original panel path remain unchanged.
+No extra pass/texture/dependency; existing time freeze handles reduced motion.
