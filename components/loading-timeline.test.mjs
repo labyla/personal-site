@@ -1,31 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LETTER_PANELS, sectionLayout, sectionReveal, letterFlightArrival, letterFlightProgress, SECTION_FLIGHT_SECONDS, SECTION_UNFOLD_SECONDS, TRANSITION_SECONDS, ASSEMBLY_SECONDS, MORPH_SECONDS, BALL_BOUNCE_SECONDS, entryVaporProgress, ENTER_VAPOR_SECONDS, stepEnterHover, ENTER_REVEAL_SECONDS, ballTravel, ballBounce, letterShape, entryRevealProgress, letterBallPosition, TRANSITION_FADE_SECONDS, transitionLight, LOADING_CYCLE_SECONDS, LOADING_MOTION_SECONDS, shouldFinishLoading } from "./loading-timeline.ts";
-import { acceleratingTravel, stripePosition } from "./stripe-motion.ts";
+import { LETTER_PANELS, sectionLayout, sectionReveal, letterFlightArrival, letterFlightProgress, SECTION_FLIGHT_SECONDS, SECTION_UNFOLD_SECONDS, TRANSITION_SECONDS, ASSEMBLY_SECONDS, MORPH_SECONDS, BALL_BOUNCE_SECONDS, entryVaporProgress, ENTER_VAPOR_SECONDS, stepEnterHover, ENTER_REVEAL_SECONDS, ballTravel, ballBounce, letterShape, entryRevealProgress, letterBallPosition, TRANSITION_FADE_SECONDS, transitionLight, stepIntroScroll, introScrollProgress, introDuration, introWaveGap, INTRO_WAVE_COUNT, INTRO_WAVE_START, INTRO_WAVE_SPEED, INTRO_PAUSE_SECONDS, INTRO_WAVE_TAIL } from "./loading-timeline.ts";
 
-test("fast readiness still waits for a full loading cycle", () => {
-  assert.equal(shouldFinishLoading(0, 0.1, true), false);
-  assert.equal(shouldFinishLoading(LOADING_CYCLE_SECONDS - 0.02, LOADING_CYCLE_SECONDS - 0.01, true), false);
-  assert.equal(shouldFinishLoading(LOADING_CYCLE_SECONDS - 0.01, LOADING_CYCLE_SECONDS + 0.01, true), true);
-});
-
-test("unfinished resources repeat cycles; late readiness waits for the next complete cycle", () => {
-  const cycle = LOADING_CYCLE_SECONDS;
-  assert.equal(shouldFinishLoading(cycle - 0.01, cycle + 0.01, false), false);
-  assert.equal(shouldFinishLoading(cycle + 0.1, cycle + 0.2, true), false);
-  assert.equal(shouldFinishLoading(2 * cycle - 0.01, 2 * cycle + 0.01, true), true);
-  assert.equal(shouldFinishLoading(2 * cycle, 2 * cycle, true), false);
-});
-
-test("the last delayed line has left and no line respawns during the exit tail", () => {
-  const phase = LOADING_CYCLE_SECONDS / LOADING_MOTION_SECONDS;
-  assert.ok(phase >= 0.84 + 5 * 0.035);
-  for (let i = 0; i < 6; i++) {
-    assert.ok(stripePosition(phase, i, 18, false) > 11);
-    assert.ok(stripePosition(phase + 0.1, i, 18, false) > 11);
+test("two intro pulses complete only after the final halo clears every viewport corner", () => {
+  assert.equal(INTRO_WAVE_COUNT, 2);
+  for (const [width, height] of [[1280, 720], [390, 844], [320, 568], [3440, 1440], [300, 1200]]) {
+    const cycle = introDuration(width, height);
+    const corner = Math.hypot(width, height) / Math.min(width, height) / 2;
+    const gap = introWaveGap(width, height);
+    const waveSeconds = (corner + INTRO_WAVE_TAIL) / INTRO_WAVE_SPEED;
+    assert.ok(Math.abs(gap - waveSeconds - 0.5) < 1e-12);
+    assert.equal(INTRO_PAUSE_SECONDS, 0.5);
+    const lastRadius = (cycle - INTRO_WAVE_START - (INTRO_WAVE_COUNT - 1) * gap) * INTRO_WAVE_SPEED;
+    assert.ok(Math.abs(lastRadius - INTRO_WAVE_TAIL - corner) < 1e-12);
   }
-  assert.ok(stripePosition(1.005, 0, 18, false) > 11);
-  assert.ok(stripePosition(0, 5, 18, false) < -11);
 });
 
 test("assembly duration includes the final block's stagger and full arrival", () => {
@@ -221,4 +209,50 @@ test("letters move only along the direct segment to their own panel centre", () 
       assert.ok(Math.hypot(end.x - target.x, end.y - target.y) < 1e-9);
     }
   }
+});
+
+test("scroll intro progress clamps endpoints and reverses without time advancing", () => {
+  assert.equal(introScrollProgress(0, 2400), 0);
+  assert.equal(introScrollProgress(1200, 2400), 0.5);
+  assert.equal(introScrollProgress(600, 2400), 0.25);
+  assert.equal(introScrollProgress(-10, 2400), 0);
+  assert.equal(introScrollProgress(3000, 2400), 1);
+  assert.equal(introScrollProgress(0, 0), 0);
+  assert.equal(introScrollProgress(2345.714, 2346), 1);
+});
+
+test("scroll easing approaches both directions without overshooting and settles exactly", () => {
+  let p = 0;
+  for (let i = 0; i < 1200; i++) {
+    const next = stepIntroScroll(p, 1, 1 / 60);
+    assert.ok(next >= p && next <= 1);
+    p = next;
+  }
+  assert.equal(p, 1);
+  for (let i = 0; i < 1200; i++) {
+    const next = stepIntroScroll(p, 0, 1 / 60);
+    assert.ok(next <= p && next >= 0);
+    p = next;
+  }
+  assert.equal(p, 0);
+  assert.equal(stepIntroScroll(0.2, 0.9, 0, true), 0.9);
+});
+
+test("scroll easing is frame-rate independent before endpoint settling", () => {
+  let slow = 0, fast = 0;
+  for (let i = 0; i < 30; i++) slow = stepIntroScroll(slow, 1, 1 / 60);
+  for (let i = 0; i < 60; i++) fast = stepIntroScroll(fast, 1, 1 / 120);
+  assert.ok(Math.abs(slow - fast) < 1e-12);
+});
+
+test("a fast scroll target never exceeds original one-second-per-second playback", () => {
+  const duration = introDuration(1280, 720);
+  let p = 0;
+  for (let i = 0; i < 180; i++) {
+    const next = stepIntroScroll(p, 1, 1 / 60, false, duration);
+    assert.ok((next - p) * duration <= 1 / 60 + 1e-12);
+    p = next;
+  }
+  assert.ok(Math.abs(p * duration - 3) < 1e-10);
+  assert.ok(p < 1);
 });

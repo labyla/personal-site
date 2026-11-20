@@ -9,8 +9,9 @@ export const ribbonShader = `
     float aa = max(fwidth(lineCoord), 0.025);
     float line = 1.0 - smoothstep(0.04, 0.04 + aa, lineDistance);
     float envelope = exp(-band * band * 1.7);
-    float crest = exp(-pow((band + 0.55) * 8.0, 2.0));
-    float halo = exp(-pow((band + 0.55) * 3.0, 2.0));
+    float ridge = band + 0.55;
+    float crest = exp(-ridge * ridge * 64.0);
+    float halo = exp(-ridge * ridge * 9.0);
     return vec2(line * envelope, envelope * 0.12 + crest * 0.85 + halo * 0.14);
   }
 `;
@@ -24,42 +25,55 @@ export const wavePanelShader = `
     return vec3(0.68235, 0.69020, 0.73333);
   }
   ${ribbonShader}
-  vec3 panelSurface(vec2 p, int i, float d, vec2 normal) {
+  vec3 panelLightTint(int i) {
+    vec3 tint = panelTint(i);
+    return i == 3 ? mix(tint, panelTint(0), 0.4)
+      : mix(tint, vec3(0.92, 0.87, 1.0), i == 1 ? 0.32 : 0.22);
+  }
+  float menuWavePhase(int from, int to, float blend, float rate) {
+    float phase = float(from) * rate;
+    float turn = mod(float(to) * rate - phase + 3.141593, 6.283185) - 3.141593;
+    return phase + blend * turn;
+  }
+  // Ribbons are anchored in screen space. Both the glass and the open background
+  // sample this field, using the central card's dimensions as the wave scale.
+  vec2 menuWaves(vec2 p, int from, int to, float blend) {
+    vec2 scale = panelRects[0].zw * 2.0;
+    vec2 uv = (p - resolution * 0.5) / scale;
+    vec2 delta = (p - cardPointer) / scale;
+    float proximity = exp(-dot(delta, delta) * 14.0) * panelMotion;
+    float reaction = proximity * sin(uv.x * 5.0 + wavesTime * 0.7) * 0.035;
+    float phase = menuWavePhase(from, to, blend, 1.0);
+    vec2 back = ribbon(uv + vec2(0.0, 0.24), menuWavePhase(from, to, blend, 1.3), wavesTime, reaction)
+      + ribbon(uv + vec2(0.18, -0.29), 2.4 + phase, wavesTime, reaction);
+    vec2 front = ribbon(vec2(-uv.x, uv.y) + vec2(0.0, -0.03), 4.7 + phase, wavesTime, reaction);
+    return vec2(dot(back, vec2(0.22, 0.55)) + dot(front, vec2(0.29, 0.65)), front.y);
+  }
+
+  vec3 panelTitle(vec3 color, vec2 p, int i, vec3 tint, float front) {
     vec4 panel = panelRects[i];
     vec2 uv = (p - panel.xy) / (panel.zw * 2.0);
-    float hover = clamp(panelHover[i], 0.0, 1.0);
-    float time = wavesTime;
-    vec2 pointer = (cardPointer - panel.xy) / (panel.zw * 2.0);
-    float proximity = exp(-dot(uv - pointer, uv - pointer) * 14.0) * hover * panelMotion;
-    float reaction = proximity * sin(uv.x * 5.0 + time * 0.7) * 0.035;
-    vec2 back = ribbon(uv + vec2(0.0, 0.24), float(i) * 1.3, time, reaction)
-      + ribbon(uv + vec2(0.18, -0.29), 2.4 + float(i), time, reaction);
-    vec2 front = ribbon(vec2(-uv.x, uv.y) + vec2(0.0, -0.03), 4.7 + float(i), time, reaction);
-    vec3 tint = panelTint(i);
-    vec3 lightTint = mix(tint, vec3(0.92, 0.87, 1.0), i == 1 ? 0.32 : 0.22);
-    if (i == 3) lightTint = mix(tint, vec3(0.58431, 0.47843, 0.58431), 0.4);
-    vec3 color = vec3(0.008, 0.007, 0.014) + tint * 0.018;
-    float strength = 0.65 + hover * 0.35 + proximity * 0.3 + pressPulse[i] * 0.85;
-    color += lightTint * (back.x * 0.22 + back.y * 0.55) * strength;
-    // Horizontal titles in the stacked layout; rotated titles in the desktop row.
-    bool stacked = resolution.x < 960.0;
+    float hover = panelHover[i];
+    // Horizontal titles in the vertical carousel and rotated titles in the desktop row.
+    bool stacked = resolution.x < 640.0;
     float fontSize = stacked
       ? min(72.0, min(panel.w * 0.65, panel.z * 1.6 / titleAspect[i]))
       : min(92.0, min(panel.z * 0.65, panel.w * 1.4 / titleAspect[i]));
     vec2 local = p - panel.xy;
     vec2 textPoint = stacked ? local : vec2(local.y, -local.x);
-    textPoint.y += sin(textPoint.x * 0.018 + time * 0.28) * hover * panelMotion * 0.9;
+    textPoint.y += sin(textPoint.x * 0.018 + wavesTime * 0.28) * hover * panelMotion * 0.9;
     vec2 pixel = vec2(512.0, 64.0) + textPoint * 96.0 / fontSize;
     float ink = 0.0;
     if (pixel.x > 1.0 && pixel.x < 1023.0 && pixel.y > 1.0 && pixel.y < 127.0)
       ink = texture2D(panelTitles, vec2(pixel.x / 1024.0, (3.0 - float(i)) * 0.25 + pixel.y / 512.0)).r;
-    vec3 lettering = mix(vec3(0.93, 0.94, 0.96), lightTint, clamp(front.y * 0.7, 0.0, 0.28));
+    // Follow the actual moving card, so dragging and snapping fade the title together.
+    float distanceFromCentre = stacked ? abs(panel.y - resolution.y * 0.5) / (panel.w * 2.0)
+      : abs(panel.x - resolution.x * 0.5) / (panel.z * 2.0);
+    float centre = 1.0 - smoothstep(0.0, 0.9, distanceFromCentre);
+    ink *= mix(0.08, 1.0, centre);
+    vec3 lettering = mix(vec3(0.93, 0.94, 0.96), tint, clamp(front * 0.7, 0.0, 0.28));
     lettering *= 0.78 + 0.22 * smoothstep(-0.45, 0.45, uv.y);
     color = mix(color, lettering, ink * titleVisibility);
-    // The front sheet crosses both ink and background; its body gently shades the letters.
-    color *= 1.0 - front.y * ink * 0.45;
-    color += lightTint * (front.x * 0.29 + front.y * 0.65) * strength;
-    color += lightTint * pressPulse[i] * exp(-length(uv - pointer) * 4.0) * 0.35;
-    return color;
+    return color * (1.0 - front * ink * 0.32);
   }
 `;

@@ -1,5 +1,479 @@
 # Session handoff
 
+## 2026-11-20 — Shared ribbon background and liquid glass cards
+
+The menu shades the page and the card interiors with one screen-space ribbon
+field. Card bevels displace the sample, while the glass amplifies the same
+waves. The animated carousel position blends wave phase, section palette
+and glass lighting. The ready menu skips the now-unused intro backdrop pass.
+
+Docker baseline tests and typecheck passed. Menu tests passed 37/37 and the
+final production build passed with TypeScript. The internal browser showed
+ribbons crossing card edges and a lilac-to-blue palette change at 1280x720.
+The vertical layout was checked at 417x782. PROJECTS opened and returned to
+the menu. No captured browser or shader errors. Physical GPU performance was
+not measured. Preview: /private/tmp/labyla-shared-glass-waves.jpg.
+
+
+## 2026-11-20 — Keep autoplay running during pointer movement
+
+Hover and pointer movement no longer reset the carousel timer. Manual
+navigation still uses the 1.5-second idle delay. Docker tests passed 37/37
+and the production build passed. In-app browser checks at 417x782 and
+1280x720 moved the pointer over the menu every 210 ms and observed the
+carousel advance from ABOUT ME to PROJECTS. No captured browser errors.
+
+
+## 2026-11-20 — Wait longer after manual carousel input
+
+Autoplay starts or resumes after 1.5 seconds of inactivity. A separate timer
+keeps the one-second pause between automatic steps. Tests passed 37/37 and the
+Docker production build passed with TypeScript. A mobile-width browser run
+after manual wheel input showed the card held through 1.38 seconds and moving
+by 1.75 seconds, then a stationary pause before the following automatic step.
+The desktop timing sample was inconclusive. No browser errors were captured.
+
+
+## 2026-11-20 — Speed up automatic carousel steps
+
+Shortened the automatic transition from 1.8 to 1.5 seconds. The one-second
+pause between steps still applies. Docker tests passed 37/37 and the
+production build passed with TypeScript. Browser samples on desktop and
+mobile confirmed the first card step was settled by 2.57 seconds, held
+through 3.37 seconds, and resumed by 3.70 seconds. No captured browser errors.
+
+
+## 2026-11-20 — Autoplay for the idle carousel
+
+After one second of inactivity, the ready carousel advances one card with a
+1.8-second ease. Manual interaction interrupts the step. Keyboard focus, an
+active drag, a hidden tab and reduced motion pause playback.
+
+Docker baseline tests and typecheck passed. Final tests passed 37/37 and the
+production build passed with TypeScript. In-app browser samples at 417x782
+and 1280x720 showed no movement at 800 ms, gradual movement at 1200 to 2200 ms,
+and the next card centred by 2850 ms. Keyboard focus and emulated reduced
+motion held the selected card in place. No captured browser errors.
+
+
+## 2026-11-20 — Lilac intro wave into a responsive carousel
+
+ENTER reveals the ready menu with the same expanding wave profile as the
+intro, now with a lilac crest. The glass wordmark remains visible in place
+until the wave clears the viewport, then fades over 0.65 seconds. The carousel
+runs top to bottom below 640 pixels. Dragging and the optical fold follow
+the vertical axis. Fractional scroll limits now still complete the intro.
+
+Baseline Docker tests and typecheck passed. Final Docker tests passed 37/37
+and production build passed with TypeScript. The internal browser showed the
+wave, wordmark and fade at 1280x720. At 417x782 it reached ENTER and revealed
+the vertical menu. Vertical mouse drag and ArrowDown moved the selection.
+No captured shader errors. Physical touch was not tested. Preview files are
+/private/tmp/labyla-menu-lilac-wave.jpg and /private/tmp/labyla-menu-vertical.jpg.
+
+
+## 2026-11-20 — Soften the menu reveal into a refracting pulse
+
+The labyla glyphs fill first. Their expanding boundary softens into a silver
+crest with a diffuse halo and a trailing pulse. The crest bends the intro
+and menu samples locally and fades before the reveal completes.
+
+Baseline Docker tests and typecheck passed. All 37 tests and the final Docker
+production build passed. In-app browser frames at 1280x720 and 390x844 showed
+the soft crest and ready menu without new shader errors. Mobile layout had
+no overflow. At the initial 417x782 browser size, scrolling stopped just short
+of ENTER. The animation was verified at the two sizes above.
+Preview: /private/tmp/labyla-menu-wave-glow.jpg.
+
+
+## 2026-11-20 — Ready menu revealed by expanding silver glyphs
+
+Fixed the vertical lens seam with a slope-matched mapping and explicit
+texture levels. ENTER fills the intact labyla glyphs with the ready menu.
+Their lit contours swell and join into an expanding front. Menu input enables
+at completion. The 1.65-second effect uses the full-range glyph distance field
+and a temporary intro render target released on completion.
+
+Docker baseline tests and typecheck passed. Final Docker tests passed 37/37,
+including the extended distance range regression. Production build and its
+TypeScript check passed. The in-app browser showed the two phases at 1219x686
+and the ready menu at 390x844 with no overflow or new shader errors. The
+underlying reveal was also exercised at 390x844 before adding the silver rim.
+PROJECTS navigation worked after reveal. Physical mobile GPU was not tested.
+Preview: /private/tmp/labyla-menu-liquid-mask.jpg.
+
+
+## 2026-11-20 — Dim inactive carousel headings
+
+Heading coverage now smoothly follows actual panel distance from centre:
+8% for side cards,100% at centre. Ribbons/lens and hover levels unchanged.
+Existing uncommitted work preserved. No commit/push.
+
+Initial baseline test/typecheck attempts were blocked by an unavailable Docker
+daemon. Docker Desktop restart restored it. Docker npm test36/36 and production
+build including TypeScript passed after the change. Internal browser1219x686
+and390x844 confirmed dim side text, bright ABOUT ME then bright PROJECTS after
+arrow navigation, without overflow or captured errors/warnings. Native touch
+and physical GPU not retested. Viewport reset. Screenshot:
+/private/tmp/labyla-muted-side-titles.jpg.
+Docker validate-template/check-handoff and git diff --check passed.
+Next: owner review of the side-text dimming level.
+
+
+## 2026-11-15 — Centred carousel and full Warp side lens
+
+Combined liquid-glass horizontal layout/snapping with the Warp reference's
+folded horizontal lens, mirrored side faces, progressive mipmapped blur and
+channel-dependent refraction. The central card remains sharp. Existing ribbon
+colours, intro letter flights, fades and content transitions remain. Side click
+centres; settled centre opens; drag, wheel and arrows select. Infinite wrap seam
+is outside desktop/mobile/ultrawide bounds. No dependencies or reference assets.
+Earlier uncommitted work preserved; no commit/push/deployment.
+
+Baseline: Docker npm test33 and npm run typecheck passed. Added3 geometry tests;
+initial ultrawide wrap-bound failure fixed by increasing the stride. Final
+`docker compose run --rm app npm test`:36/36 passed. Final
+`docker compose run --rm app npm run build`:passed, including TypeScript.
+Internal browser1219x686 and390x844: folded/blurred chromatic sides and clear
+centre, no overflow or captured errors/warnings. Side selection, keyboard,
+wheel, mouse drag, PROJECTS entry and return passed. Reduced-motion carousel
+settles immediately. Viewport/media overrides reset. Native touch injection is
+unsupported by the internal browser; physical-device touch/GPU unverified.
+Screenshots: /private/tmp/labyla-folded-lens.jpg and
+/private/tmp/labyla-folded-lens-mobile.jpg.
+Docker validate-template/check-handoff and git diff --check passed.
+Next: owner visual review of side-lens strength and carousel feel.
+
+
+## 2026-11-15 — Restore animated labyla/card formation and background fade
+
+Reinstate original six glyph flights, liquid drops, staggered four-card unfolding
+and ENTER evaporation. Titles and backdrop dim smoothly over .65s after arrival.
+Remove trial wave-page reveal helper/test. Preserve scroll intro, 1x cap, final
+lock, attention, brighter optical backdrop and watery text reveal. Earlier
+uncommitted work preserved.
+
+Baseline34 Docker tests/typecheck passed; final33 tests and production build
+including TypeScript passed (one obsolete wave-exit test removed). Existing
+letter path, gather/open and panel-arrival tests again cover active runtime.
+Browser1280x720 captured staggered unfolding from the restored text animation
+with no shader errors/warnings. Screenshot:
+/private/tmp/labyla-restored-letter-transition.jpg.
+Desktop menu -> PROJECTS passed. Normal mobile390x844 intro/ENTER animation
+reached enabled four-card menu without overflow; no browser errors/warnings.
+Viewport reset. Docker validate-template/check-handoff and git diff --check
+passed. Physical-device GPU/touch unverified. No commit/push/deployment.
+Next: owner review of restored letter animation and smooth background fade.
+
+## 2026-11-15 — Direct wave transition to a prepared menu
+
+Latest owner correction removes the liquid blot/explosion. ENTER immediately
+starts a .55-speed noise-bent wipe between full intro and fully prepared menu.
+Behind the same spatial mask appear final cards and dimmed water; ahead of it
+intro text remains intact. No text morph, burst particles or card formation.
+Current readyMenu shader also draws the final menu so the reveal settles without
+a composition change. Original intro/lock/attention/optics/navigation retained.
+Existing uncommitted work preserved.
+
+Baseline33 tests/typecheck; final34 Docker tests/build passed, including a
+viewport exit bound for menu reveal. Desktop1280x720 captured a spatial wipe
+revealing ready central cards first with no shader errors/warnings. Screenshot:
+/private/tmp/labyla-menu-page-wave.jpg.
+Desktop final menu -> PROJECTS passed; normal mobile390x844 intro -> wave ->
+ready four-card menu passed. Mobile screenshot:
+/private/tmp/labyla-menu-page-wave-mobile.jpg.
+Mobile overflow false; reduced-motion ENTER skipped directly to enabled menu.
+No browser errors/warnings; viewport/media reset. Docker validate-template/
+check-handoff and git diff --check passed.
+Physical-device GPU/touch unverified. No commit/push/deployment.
+Next: owner review of the page-like wave transition.
+
+## 2026-11-15 — labyla -> one blot -> burst -> wave-revealed menu
+
+Replaced six glyph flights with smooth-union gathering into one liquid blot
+(1.3s + .35s hold). Flash/droplets and radial wave reveal fixed cards while
+dimming background through the same spatial mask. Preserve menu style/input,
+scroll intro, final lock and attention pulse. Remove orphan flight runtime
+uniforms/imports; keep historical mathematical helpers/tests. Earlier changes
+preserved. No new pass/target/dependency.
+
+Baseline33 tests/typecheck passed. Final34 Docker tests/build including TypeScript
+passed. Browser desktop1280x720 captured a single clean blot then a wave front
+revealing central cards first, with no shader errors/warnings. Final four-card
+menu enabled; PROJECTS navigation passed. Screenshots:
+/private/tmp/labyla-liquid-blob.jpg; /private/tmp/labyla-liquid-reveal.jpg.
+Physical-device GPU/touch unverified. No commit/push/deployment.
+Next: owner review of central burst choreography.
+
+## 2026-11-15 — Original-tempo cap on smooth scrolling
+
+Latest clarification caps reveal playback at original 1x speed, even for End or
+fast wheel input. Eased target catch-up is bounded by dt/introSeconds, including
+endpoint settling. Preserve .18s easing, live ambient water, final lock and
+ENTER one-shot pulse. Reduced motion bypasses catch-up. All earlier work kept.
+
+Baseline30 tests/typecheck passed; final33 tests/build passed. New speed-cap
+test confirms three seconds of fast-target playback advances at most three
+original seconds. Browser End input remained intro with ENTER disabled after
+2s, confirming it no longer skips straight to completion. Previous final latch
+checks Home/up-wheel retained waiting; ENTER activation was preserved.
+Screenshot: /private/tmp/labyla-smooth-scroll-enter-pulse.jpg.
+Final desktop capped playback reached waiting; Home/up-wheel retained waiting
+and ENTER activated the four-card menu. Mobile390x844 reduced-motion End reached
+locked waiting; Home/up-wheel could not rewind; no overflow/errors/warnings.
+Viewport/media reset. Docker validate-template/check-handoff and git diff
+--check passed. Physical-device touch/GPU unverified. No commit/push/deployment.
+Next: owner review of capped continuous playback.
+
+## 2026-11-15 — Smooth playback, locked final frame, ENTER flash
+
+Scroll events set a target; .18s exponential easing drives all reveal progress
+continuously like video. Ambient background and breathing remain live. At full
+visual completion latch the end, hide the scroll surface/hint and ignore rewind.
+ENTER gives one 1.4s silver attention glow; hover/activation preserved. Reduced
+motion bypasses easing and suppresses the flash. Hidden-tab pause respected.
+Earlier uncommitted work preserved.
+
+Baseline30 Docker tests/typecheck passed; final32 tests and production build
+including TypeScript passed. Added easing bounds/settling/reversal and 60/120Hz
+tests. Browser1280x720 continuous wheel inputs -> End reached waiting with
+ENTER enabled/scroll hidden. Home + upward wheel retained waiting. One-shot
+attention screenshot: /private/tmp/labyla-smooth-scroll-enter-pulse.jpg.
+Physical-device GPU/touch unverified. No commit/push/deployment.
+Next: owner review of scroll smoothing and ENTER attention.
+
+## 2026-11-15 — Scroll-scrubbed intro with living ambient water
+
+Native focusable scroll surface over three viewport heights controls both
+reveal stages, reversible at any point. Start shows silver SCROLL DOWN TO REVEAL
+and a fading vertical line on black. Hint opacity follows initial scroll.
+ENTER enables only at the end; rewind disables it. Activation hides the scroll
+surface and resumes existing menu flights/input. Preserve hover response.
+
+Latest owner correction: stage progression rests when scroll stops, while
+water/light continue and pulse brightness breathes +/-10% with gentle original
+noise-warp motion. Independent wavesTime and scroll-driven introTime; reduced
+motion freezes ambient time but still allows manual reveals. Native pan-y touch,
+wheel and keyboard share DOM scrollTop without gesture interception. Pointer
+flow stays disabled before ENTER. Preserve prior uncommitted changes.
+
+Verification: baseline29 Docker tests/typecheck passed; final30 tests and build
+including TypeScript passed. Added scroll clamp/reversal test. Browser desktop
+1280x720 prompt/PageDown/Home/End checked. Earlier full-freeze trial produced
+identical still frames; latest live-ambient correction produced different frames
+at the identical mobile scrollTop803.8096 and same intro stage, confirming
+ambient motion without progression. Desktop ENTER -> four-card menu passed.
+Mobile390x844 native wheel scrolled without overflow. Native physical touch/GPU
+remain unverified. Screenshot: /private/tmp/labyla-scroll-intro-start.jpg.
+Reduced-motion still frames identical; PageUp from full progress returned to
+intro and disabled ENTER, with no overflow. Browser errors/warnings empty;
+viewport/media reset. Docker validate-template/check-handoff and git diff
+--check passed. No commit/push/deployment.
+Next: owner review of scroll control and idle motion.
+
+## 2026-11-15 — Water refraction and moving light
+
+Home backdrop gains smooth surface normals, refracted sampling and broad/sharp
+specular highlights from the same water field. Preserve palette, two-stage
+intro, pulses and text. Four field samples at existing half-resolution target;
+no additional passes/dependencies. Earlier uncommitted work preserved.
+
+Docker baseline29 tests/typecheck and final production build including TypeScript
+passed. Browser1280x720 silver phase showed dimensional reflective water without
+overflow; no shader errors. Desktop RAF29 intervals median6.9ms/p95 7.2ms.
+Screenshot: /private/tmp/labyla-refracted-water.jpg.
+Mobile390x844 reflective composition checked without overflow. Reduced-motion
+frames identical; browser errors/warnings empty; viewport/media reset. Docker
+validate-template/check-handoff and git diff --check passed.
+Physical-device GPU/touch unverified. No commit/push/deployment.
+Next: owner review of refracting light.
+
+## 2026-11-15 — Two-stage intro
+
+First wave reveals water+labyla; second converts to silver and reveals ENTER
+with its watery distortion simultaneously. Retain brightness, pulse types,
+original shape/speed and .5s post-exit pause. Duration/count tests updated to
+two; earlier uncommitted work preserved. Docker baseline29 tests/typecheck and
+final29 tests/production build including TypeScript passed. Browser desktop
+1280x720 confirmed simultaneous silver/ENTER reveal without overflow. Screenshot:
+/private/tmp/labyla-combined-silver-enter.jpg.
+Mobile390x844 reduced-motion reload reached waiting with no overflow. Desktop
+ENTER accepted activation. No browser errors/warnings; viewport/media reset.
+Docker validate-template/check-handoff and git diff --check passed.
+No commit/push/deployment. Physical-device GPU/touch unverified.
+Next: owner review of two-stage intro.
+
+## 2026-11-15 — Brighter backgrounds, watery ENTER
+
+Cyan/teal backdrop gain .90 (+20%); silver .39 (+11%). Share the existing
+labyla front-warp helper with ENTER local mask coordinates on its own third
+wave. Transient distortion settles to original crisp lettering; stages, pauses,
+hover and navigation retained. Earlier uncommitted work preserved.
+
+Docker baseline29 tests/typecheck passed; final production build including
+TypeScript passed. Desktop1280x720 verified brighter colour and silver stages
+with ENTER visible, no overflow. Screenshots:
+/private/tmp/labyla-bright-watery-color.jpg;
+/private/tmp/labyla-bright-watery-enter.jpg.
+Mobile390x844 third-wave ENTER reveal checked without overflow. Reduced-motion
+reload reached waiting; desktop ENTER accepted activation. No browser errors/
+warnings. Viewport/media reset. Docker validate-template/check-handoff and
+git diff --check passed. Mobile screenshot:
+/private/tmp/labyla-watery-enter-mobile.jpg.
+Physical-device GPU/touch unverified. No commit/push/deployment.
+Next: owner visual review of brightness and ENTER reveal.
+
+## 2026-11-15 — Watery labyla and background reveal together
+
+Three sequential stages: wave1 reveals water and labyla together with transient
+radial/tangential glyph-distance deformation; wave2 silver, wave3 ENTER. Glyphs
+settle to their original crisp mask. Original first crest and later internal
+water pulses, .5s pauses, speed, reduced-motion and input retained. Existing
+uncommitted work preserved. Baseline29 Docker tests/typecheck passed; final29
+tests and production build including TypeScript passed. Desktop1280x720 first
+reveal checked without overflow. Screenshot:
+/private/tmp/labyla-watery-wordmark-reveal.jpg.
+Mobile390x844 checked the glyph deformation at the wave front with no overflow;
+reduced-motion reload reached waiting immediately. Desktop ENTER accepted input.
+No browser errors/warnings. Media/viewport reset; Docker validate-template/check-
+handoff and git diff --check passed. Mobile screenshot:
+/private/tmp/labyla-watery-wordmark-mobile.jpg.
+No commit/push/deployment. Physical-device GPU/touch unverified.
+Next: owner review of water-like text appearance.
+
+## 2026-11-15 — Four stages; only first pulse is luminous overlay
+
+Restore four spatial reveals: water, labyla, silver, ENTER. Wave1 retains the
+original luminous crest/.014 refraction. Waves2-4 deform native water by .055
+and multiply its illumination; empty areas remain dark. Original noise radius,
+speed, black start, .5s pauses and one-shot semantics retained. Earlier user
+changes preserved.
+
+Docker baseline29 tests/typecheck and final29 tests/production build including
+TypeScript passed. Browser desktop1280x720 verified luminous first wave and
+separate labyla reveal with internal water deformation, no overflow. Screenshot:
+/private/tmp/labyla-four-stage-internal.jpg. Physical-device GPU/touch unverified.
+Mobile390x844 reduced-motion reload reached waiting with no overflow; desktop
+ENTER accepted activation. Browser errors/warnings empty; viewport/media reset.
+Docker validate-template/check-handoff and git diff --check passed.
+No commit/push/deployment. Next: owner visual review.
+
+## 2026-11-15 — Combine the first two intro stages
+
+Latest owner revision: exactly three sequential original-shape pulses. First
+reveals cyan/teal water and labyla together, second leaves silver water, third
+reveals ENTER. Initial .4s black and .55 speed retained; next pulse starts .5s
+after previous halo clears every corner. Same noise shape/crest/halo/refraction
+as before. One-shot intro independent of page-load readiness; future loader
+deferred. Reduced motion skips to completed ENTER. Existing navigation and
+section backgrounds remain, earlier uncommitted work preserved.
+
+Baseline31 Docker tests/typecheck passed; final29 tests and production build
+including TypeScript passed. Two obsolete resource-cycle tests removed; viewport
+geometry test now checks three sequential waves and exact .5s pauses. Browser
+desktop1280x720 confirmed water and labyla revealed together with restored pulse
+shape and no overflow; preceding four-stage trial verified ENTER/menu/PROJECTS.
+Mobile390x844 original pulse composition checked without overflow. Screenshot:
+/private/tmp/labyla-combined-first-wave.jpg.
+Final mobile reduced-motion reload reached waiting immediately without overflow;
+ENTER reached the four-card menu. No browser errors/warnings. Media/viewport
+reset. Docker validate-template/check-handoff and git diff --check passed.
+No commit/push/deployment. Physical-device GPU/touch unverified.
+Next: owner review of the combined first stage.
+
+## 2026-11-15 — Sequential four-wave intro with original pulse shape
+
+Replace resource loading with a one-shot intro. Initial black .4s; wave1 reveals
+cyan/teal water, wave2 reveals labyla, wave3 converts water to silver, wave4
+reveals ENTER. Shared spatial masks leave each change behind the passing front.
+Each wave fully clears the farthest corner including its halo, then waits .5s
+before the next starts. Preserve original noise radius (scale2.4/amplitude.075),
+Gaussian widths .024/.09, gains2.4/.55 and .014 refraction. Apply background
+reveal to the water only so it does not clip the original luminous pulse.
+Retain .55 speed; enable ENTER after the sequence. Remove resource readiness
+props/state/effect and repeated-cycle gating; separate future loader deferred.
+Use intro phase/time and reuse the half-resolution render target. Reduced motion
+skips to completed ENTER; direct section entry still skips intro. Existing
+menu/section shaders and earlier uncommitted changes preserved.
+
+Verification: Docker baseline31 tests/typecheck passed. Final29 tests passed
+(two obsolete resource-cycle tests removed); geometry test checks four waves
+and .5s gaps after full exit across five viewport ratios. Production build
+including TypeScript passed. Browser desktop1280x720 verified staged water/text/
+silver/ENTER, ENTER -> menu -> PROJECTS passed. Mobile390x844 original pulse
+shape inspected without overflow. Desktop captured no shader errors/warnings.
+Screenshots: /private/tmp/labyla-sequential-intro-enter.jpg and
+/private/tmp/labyla-four-wave-intro-mobile.jpg.
+No commit/push/deployment. Physical-device GPU/touch unverified.
+Next: owner visual review of the original pulse shape and sequential reveals.
+
+## 2026-11-15 — Pulses deform and illuminate the background itself
+
+Replace additive rings in wave-background.ts with multiplicative illumination
+of the existing silverMenu field and stronger .055 radial displacement. Empty
+water gaps remain dark; existing forms stretch and their highlights brighten.
+Retain three slow impulses, viewport-exit readiness timing, palette/ENTER reveal,
+menu cards and section backgrounds. No extra samples, pass, target or dependency.
+Preserve all earlier uncommitted work.
+
+Verification: Docker baseline31 tests and typecheck passed; production build
+including TypeScript passed. Browser desktop1280x720 and mobile390x844 confirmed
+integrated water deformation with no overflow. Desktop ENTER accepted input;
+mobile loading reached waiting. Screenshot:
+/private/tmp/labyla-integrated-water-pulses.jpg; mobile screenshot:
+/private/tmp/labyla-integrated-water-pulses-mobile.jpg.
+Browser reported no errors/warnings; viewport reset. Docker validate-template,
+check-handoff and git diff --check passed. Physical-device GPU/touch unverified.
+No commit/push/deployment.
+Next: owner review of waves integrated into the water surface.
+
+## 2026-11-15 — Three slow glowing loading pulses
+
+Replaced six diagonal stripes with Shader Lines-inspired outward water pulses.
+Retain current simplex backdrop and cyan/deep-teal colours. Three pulses always
+play, even with early readiness; speed .55 and spacing .95s. Bright Gaussian
+cores plus soft halos refract the same background behind the glass wordmark.
+Cycle ends when the last distorted halo clears the farthest viewport corner,
+then ENTER reveals without fading the waves. Not-ready resources repeat cycles.
+Existing silver reveal/menu cards/content panels are preserved. Added loading
+time to the existing backdrop cache; reuse render target and reduced-motion
+clock. Removed orphan stripe module/tests and updated readiness/geometry tests.
+The earlier interrupted Calm Silk documentation did not match the active source;
+recorded that the actual simplex water baseline remains active. Existing section
+panel changes and uncommitted work preserved.
+
+Verification: baseline Docker35 tests/typecheck passed; final Docker31 tests and
+production build including TypeScript passed. Five obsolete stripe tests removed,
+one viewport-corner/readiness test added for desktop/mobile/ultrawide/tall sizes.
+Internal browser desktop1280x720 and mobile390x844 reached loading and waiting
+without overflow/errors/warnings; mobile ENTER -> four-card menu passed. Live
+reduced-motion menu screenshots identical; emulated media reset. Final desktop
+loading screenshot: /private/tmp/labyla-three-slow-pulses.jpg.
+Viewport reset; Docker validate-template/check-handoff and git diff --check
+passed. Physical-device touch/GPU timing unverified. No commit/push/deployment.
+Next: owner review of the three slower bright pulses.
+
+## 2026-11-13 — Fluid home backdrop through content-page panels
+
+Reuse menuGrainShader inside panel-material.ts, coverMode only. Smooth silver
+forms are sampled at the existing flute refraction coordinates, subtly tinted
+with the current section colour. Retain straight panels, assembly/retraction,
+input flow and content. Alias wavesTime to existing time uniform so motion,
+hidden-tab pause and reduced-motion remain on one clock. Intro/menu untouched.
+No extra render pass, target, texture or dependency.
+
+Baseline Docker tests35/35/typecheck passed. Final build including TypeScript
+passed. Browser EXPERIENCE desktop confirmed fluid forms refracting through the
+panels, readable text and no shader errors/warnings. Desktop RAF median6.9ms,
+p95 7.7ms (59 intervals). EXPERIENCE -> menu -> PROJECTS integration passed.
+Mobile390x844 reached resident background without overflow/errors. Reduced-motion
+captures were identical. Viewport/media reset. Docker validate-template/check-
+handoff and diff check passed. Mobile screenshot:
+/private/tmp/labyla-fluid-fluted-section-mobile.jpg.
+Screenshot: /private/tmp/labyla-fluid-fluted-section.jpg.
+Physical-device performance unverified. No commit/push/deployment.
+Next: owner visual review of the combined background.
+
 ## 2026-11-11 — Commit all current refinements
 
 Owner requested committing/pushing all current checkout changes to existing

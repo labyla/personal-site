@@ -1,6 +1,31 @@
-export const LOADING_MOTION_SECONDS = 2.933333;
-// The last stripe starts 5 * 0.035 cycles later and finishes at local 0.84.
-export const LOADING_CYCLE_SECONDS = LOADING_MOTION_SECONDS * (0.84 + 5 * 0.035);
+export function introScrollProgress(offset: number, range: number) {
+  // Scroll extents are rounded to integers, while scrollTop can be fractional.
+  if (offset > 0 && range - offset < 1) return 1;
+  return Math.max(0, Math.min(1, offset / Math.max(1, range)));
+}
+
+export function stepIntroScroll(current: number, target: number, seconds: number, reducedMotion = false, duration = INTRO_SECONDS) {
+  if (reducedMotion) return target;
+  const dt = Math.min(seconds, 0.1);
+  if (Math.abs(target - current) < 0.0005 && Math.abs(target - current) <= dt / duration) return target;
+  const eased = (target - current) * (1 - Math.exp(-dt / 0.18));
+  return current + Math.sign(eased) * Math.min(Math.abs(eased), dt / duration);
+}
+
+// Two slow outward pulses, including the distorted outer halo, must clear every corner.
+export const INTRO_WAVE_COUNT = 2;
+export const INTRO_WAVE_START = 0.4;
+export const INTRO_WAVE_SPEED = 0.55;
+export const INTRO_PAUSE_SECONDS = 0.5;
+export const INTRO_WAVE_TAIL = 0.24;
+export function introWaveGap(width: number, height: number) {
+  const corner = Math.hypot(width, height) / Math.min(width, height) / 2;
+  return (corner + INTRO_WAVE_TAIL) / INTRO_WAVE_SPEED + INTRO_PAUSE_SECONDS;
+}
+export function introDuration(width: number, height: number) {
+  return INTRO_WAVE_START + INTRO_WAVE_COUNT * introWaveGap(width, height) - INTRO_PAUSE_SECONDS;
+}
+export const INTRO_SECONDS = introDuration(16, 9);
 export const ASSEMBLY_SECONDS = 1.15 + 11 * 0.075;
 export const TRANSITION_FADE_SECONDS = 1.2;
 export const MORPH_SECONDS = 2.6;
@@ -99,11 +124,6 @@ export function letterBallPosition(progress: number, index: number, x: number, y
 export function transitionLight(elapsed: number) {
   const progress = Math.max(0, Math.min(1, (elapsed - ASSEMBLY_SECONDS) / TRANSITION_FADE_SECONDS));
   return 1 - progress * progress * (3 - 2 * progress);
-}
-
-export function shouldFinishLoading(previous: number, current: number, ready: boolean) {
-  return ready && current >= LOADING_CYCLE_SECONDS
-    && Math.floor(current / LOADING_CYCLE_SECONDS) > Math.floor(previous / LOADING_CYCLE_SECONDS);
 }
 
 export function entryVaporProgress(secondsSinceClick?: number) {

@@ -6,6 +6,7 @@ import {
   type Texture,
   DataTexture,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   OrthographicCamera,
   PlaneGeometry,
@@ -19,41 +20,50 @@ import {
 import { FLOW_SIZE, PointerFlow } from "./pointer-flow";
 import { createPanelMaterial } from "./panel-material";
 import { SITE_SECTIONS } from "./site-sections";
+import { menuLensShader } from "./menu-lens";
+import { carouselLayout, carouselDestination } from "./menu-carousel";
 import { wavePanelShader } from "./wave-panel";
-import { createWaveBackgroundMaterial } from "./wave-background";
+import { createWaveBackgroundMaterial, introWaveShader } from "./wave-background";
 import { introSurfaceShader } from "./intro-surface";
+import { menuGrainShader } from "./menu-grain";
 import { renderResolution } from "./render-resolution";
 import { encodeGlyphDistance } from "./glyph-distance";
-import { STRIPE_COUNT, stripePosition } from "./stripe-motion";
 
-import { PANEL_COUNT, LETTER_PANELS, ASSEMBLY_SECONDS, MORPH_SECONDS, ballBounce, letterShape, entryVaporProgress, transitionLight, stepEnterHover, entryRevealProgress, ballLayout, ballTravel, SECTION_FLIGHT_SECONDS, SECTION_UNFOLD_SECONDS, TRANSITION_SECONDS, sectionLayout, sectionReveal, letterFlightProgress, letterFlightArrival, LOADING_CYCLE_SECONDS, LOADING_MOTION_SECONDS, shouldFinishLoading } from "./loading-timeline";
+import { PANEL_COUNT, entryVaporProgress, ASSEMBLY_SECONDS, transitionLight, stepEnterHover, entryRevealProgress, INTRO_SECONDS, INTRO_WAVE_SPEED, INTRO_WAVE_TAIL, introDuration, introScrollProgress, stepIntroScroll } from "./loading-timeline";
 
 // Temporarily disabled; retain the original fluted background and assembly path.
 const FLUTED_BACKGROUND_ENABLED = false;
+const WORDMARK_FADE_SECONDS = 0.65;
+const CAROUSEL_IDLE_MS = 1500;
+const CAROUSEL_AUTO_PAUSE_MS = 1000;
+const CAROUSEL_AUTO_STEP_MS = 1500;
 const PANEL_TITLES = SITE_SECTIONS.map(section => section.title);
 
-export type ExperienceStage = "loading" | "assembling" | "entering" | "waiting" | "melting" | "ready";
+export type ExperienceStage = "intro" | "assembling" | "entering" | "waiting" | "melting" | "ready";
 
-export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = true, skipIntro = false }: {
-  readyToExit: boolean; onStageChange: (stage: ExperienceStage) => void;
+export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro = false }: {
+  onStageChange: (stage: ExperienceStage) => void;
   onNavigate: (index: number) => void; active?: boolean; skipIntro?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
   const enterRef = useRef<HTMLButtonElement>(null);
   const accordionRef = useRef<HTMLElement>(null);
   const activeRef = useRef(active);
   const navigateRef = useRef(onNavigate);
   const wakeRef = useRef<() => void>(() => {});
   useEffect(() => { activeRef.current = active; navigateRef.current = onNavigate; wakeRef.current(); }, [active, onNavigate]);
-  const readyRef = useRef(readyToExit);
   const stageRef = useRef(onStageChange);
-  useEffect(() => { readyRef.current = readyToExit; stageRef.current = onStageChange; }, [readyToExit, onStageChange]);
+  useEffect(() => { stageRef.current = onStageChange; }, [onStageChange]);
 
   useEffect(() => {
     const host = hostRef.current;
     const enterButton = enterRef.current;
     const accordion = accordionRef.current;
-    if (!host || !enterButton || !accordion) return;
+    const scrollTrack = scrollRef.current;
+    const hint = hintRef.current;
+    if (!host || !enterButton || !accordion || !scrollTrack || !hint) return;
     const panelButtons = Array.from(accordion.querySelectorAll("button"));
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     let panelMotion = !motionPreference.matches;
@@ -66,7 +76,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
     const scene = new Scene();
     const panelScene = FLUTED_BACKGROUND_ENABLED ? new Scene() : undefined;
     const flow = FLUTED_BACKGROUND_ENABLED ? new PointerFlow() : undefined;
-    const flowSources = Array.from({ length: 7 }, () => ({ x: 0, y: 0, active: false }));
+    const flowSources = [{ x: 0, y: 0, active: false }];
     const flowTexture = flow ? new DataTexture(flow.pixels, FLOW_SIZE, FLOW_SIZE) : undefined;
     if (flowTexture) {
       flowTexture.minFilter = flowTexture.magFilter = LinearFilter;
@@ -110,9 +120,6 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
     }
     let glyphsReady = false;
     const glyphBounds = Array.from({ length: 6 }, () => new Vector4());
-    const letterMotion = Array.from({ length: 6 }, () => new Vector4());
-    const ballSquash = new Float32Array(6);
-    const letterShapes = Array.from({ length: 6 }, () => new Vector4());
     const panelRects = Array.from({ length: PANEL_COUNT }, () => new Vector4());
     let activePanel: number | null = null;
     let departing = false;
@@ -120,9 +127,21 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
     let pressedPanel = -1;
     const pressPulse = new Float32Array(PANEL_COUNT);
     const sectionProgress = new Float32Array(PANEL_COUNT);
-    const panelWeights = [1, 1, 1, 1];
+    let carouselPosition = 0;
+    let carouselTarget = 0;
+    let nextAutoStepAt = Infinity;
+    let autoStepStart: number | undefined;
+    const postponeAutoStep = (now: number) => {
+      nextAutoStepAt = now + CAROUSEL_IDLE_MS;
+      if (autoStepStart === undefined) return;
+      autoStepStart = undefined;
+      carouselTarget = Math.round(carouselPosition);
+    };
+    let dragStart: { coordinate: number; position: number; pointer: number } | null = null;
+    let dragged = false;
+    let wheelAt = -Infinity;
     let layoutDirty = true;
-    let flightTargets = sectionLayout(1, 1);
+
     const entryBounds = new Vector4();
     const enterBounds = new Vector4();
     const roundCoverage = (mask: ImageData) => {
@@ -269,31 +288,30 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
       surface: { value: surfaceTexture as Texture },
       resolution: { value: new Vector2(1, 1) },
       viewSize: { value: new Vector2(10, 7.3) },
-      stripePositions: { value: new Float32Array(STRIPE_COUNT) },
       panelMode: { value: 0 },
       flutedBackgroundEnabled: { value: Number(FLUTED_BACKGROUND_ENABLED) },
       panels: { value: panelTarget?.texture ?? titleTexture },
       backdrop: { value: backdropTarget.texture },
       accordionReady: { value: 0 },
-      morph: { value: 0 },
+      menuTexture: { value: backdropTarget.texture },
+      menuWaveTime: { value: -1 },
+      wordmarkOpacity: { value: 1 },
       entryProgress: { value: 0 },
       entryVapor: { value: 0 },
       enterSourceRect: { value: enterBounds },
       surfaceTime: { value: 0 },
       entryHover: { value: 0 },
+      entryAttention: { value: 0 },
       entryRect: { value: new Vector4() },
       entryScale: { value: new Vector2(1, 1) },
-      glyphBounds: { value: glyphBounds },
-      ballRadius: { value: 42 },
-      letterMotion: { value: letterMotion },
-      ballSquash: { value: ballSquash },
-      letterShapes: { value: letterShapes },
       panelRects: { value: panelRects },
       sectionProgress: { value: sectionProgress },
       panelTitles: { value: titleTexture },
       titleAspect: { value: titleAspect },
       titleVisibility: { value: 0 },
+      menuPosition: { value: 0 },
       wavesTime: { value: 0 },
+      introTime: { value: 0 },
       cardPointer: { value: new Vector2(-10000, -10000) },
       panelHover: { value: panelHover },
       pressPulse: { value: pressPulse },
@@ -305,49 +323,49 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
       vertexShader: `varying vec2 vUv;
         void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `
-        uniform sampler2D wordmark, enterWordmark, surface, panels, panelTitles, backdrop;
-        uniform float titleAspect[4], titleVisibility, wavesTime;
+        uniform sampler2D wordmark, enterWordmark, surface, panels, panelTitles, backdrop, menuTexture;
+        uniform float titleAspect[4], titleVisibility, wavesTime, introTime, menuPosition;
         uniform vec2 cardPointer;
-        uniform float accordionReady;
-        uniform float panelMode, morph, ballRadius, entryProgress, entryVapor, surfaceTime, entryHover;
+        uniform float accordionReady, menuWaveTime, wordmarkOpacity;
+        uniform float panelMode, entryProgress, entryVapor, surfaceTime, entryHover, entryAttention;
         uniform float flutedBackgroundEnabled;
         uniform vec4 entryRect, enterSourceRect;
         uniform vec2 entryScale;
-        uniform vec4 glyphBounds[6];
-        uniform vec4 letterMotion[6];
-        uniform float ballSquash[6];
-        uniform vec4 letterShapes[6];
         uniform vec4 panelRects[${PANEL_COUNT}];
         uniform float sectionProgress[${PANEL_COUNT}];
         uniform float panelHover[${PANEL_COUNT}];
         uniform float pressPulse[${PANEL_COUNT}];
         uniform float panelMotion, panelRadius;
         uniform vec2 resolution, viewSize;
-        uniform float stripePositions[${STRIPE_COUNT}];
         varying vec2 vUv;
-        // Reference swatches #171C3D and #4E214E; luminous tints preserve readable rims.
-        const vec3 pageBlue = vec3(0.09020, 0.10980, 0.23922);
-        const vec3 pagePurple = vec3(0.30588, 0.12941, 0.30588);
 
-        float stripes(vec2 uv) {
-          vec2 point = (uv - 0.5) * viewSize;
-          float diagonal = point.x + point.y;
-          float distanceToStripe = 1000.0;
-          for (int i = 0; i < ${STRIPE_COUNT}; i++) {
-            distanceToStripe = min(distanceToStripe, abs(diagonal - stripePositions[i]));
-          }
-          float softness = mix(0.0125, 0.1375, smoothstep(1.2, 7.0, abs(point.x - point.y)));
-          float antialias = max(softness, fwidth(diagonal) * 0.75);
-          return 1.0 - smoothstep(0.2375 - antialias, 0.2375 + antialias, distanceToStripe);
-        }
+        ${menuGrainShader}
+        ${introWaveShader}
+        ${menuLensShader}
 
         ${introSurfaceShader}
+
+        // Both wordmarks refract in the passing front, then regain their exact contour.
+        vec2 introTextUv(vec2 uv, float index) {
+          if (introTime >= 0.0 && panelMotion > 0.5) {
+            float age = introTime - introWaveStart(index);
+            float frontDistance = introWaveRadius(uv) - age * ${INTRO_WAVE_SPEED.toFixed(8)};
+            float wake = exp(-pow(frontDistance / 0.12, 2.0)) * smoothstep(0.0, 0.15, age);
+            vec2 radial = (uv - 0.5) * resolution;
+            vec2 direction = radial / max(length(radial), 1.0);
+            vec2 ripple = direction * sin(frontDistance * 32.0)
+              + vec2(-direction.y, direction.x) * sin(frontDistance * 24.0) * 0.25;
+            uv += ripple * wake * min(resolution.x, resolution.y) * 0.02 / resolution;
+          }
+          return uv;
+        }
 
         vec3 rearEnter(vec2 uv, vec3 base) {
           if (entryProgress <= 0.0 || entryVapor >= 1.0) return base;
           vec2 p = uv * resolution;
           float vapor = entryVapor * entryVapor * (3.0 - 2.0 * entryVapor);
           vec2 local = p - entryRect.xy - vec2(sin(p.y * 0.03 + surfaceTime) * vapor * 5.0, vapor * 28.0);
+          local += (introTextUv(uv, 1.0) - uv) * resolution;
           vec2 target = entryRect.zw * vec2(1.2, 1.12) * entryScale;
           if (any(greaterThan(abs(local), target + 128.0))) return base;
           vec3 medium = introSurface(uv);
@@ -382,7 +400,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
           // Keep the lettering crisp; only its lighting and evaporation soften.
           float coverage = mix(mask.r, 1.0 - smoothstep(-softness, softness, d),
             smoothstep(0.0, 0.2, vapor));
-          float reveal = smoothstep(0.05, 1.0, entryProgress) * pow(1.0 - vapor, 2.0);
+          float reveal = introWaveReveal(uv, 1.0) * smoothstep(0.05, 1.0, entryProgress) * pow(1.0 - vapor, 2.0);
           vec3 normal = normalize(vec3(-medium.yz * vec2(0.045, 0.028) * strength, 1.0));
           float reflection = dot(normal, normalize(vec3(-0.6, 0.8, 1.1)));
           float broad = 0.5 + 0.5 * sin(local.y / max(target.y, 1.0) * 4.0
@@ -391,6 +409,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
           float crest = pow(clamp(medium.x, 0.0, 1.0), 1.6);
           vec3 metal = mix(vec3(0.035, 0.038, 0.044), vec3(0.68, 0.70, 0.73), silver);
           metal += vec3(0.52, 0.53, 0.55) * crest * (0.7 + entryHover * 0.2);
+          metal += vec3(0.32, 0.34, 0.37) * entryAttention;
           // Broad soft highlights merge the metal into its watery surroundings.
           float bevel = exp(-abs(d + 0.7) / edgeSoftness);
           metal += vec3(0.10) * bevel * (0.4 + reflection * 0.6);
@@ -400,19 +419,38 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
           float glow = exp(-glowDistance / mix(8.0, 22.0, entryHover))
             * (1.0 - smoothstep(48.0, 96.0, glowDistance));
           vec3 hoverLight = vec3(0.11, 0.12, 0.135) * glow * entryHover * 1.8;
-          return color + (vec3(0.035) * rim + hoverLight) * reveal;
+          vec3 attentionLight = vec3(0.26, 0.28, 0.31) * exp(-glowDistance / 30.0)
+            * (1.0 - smoothstep(80.0, 140.0, glowDistance)) * entryAttention;
+          return color + (vec3(0.035) * rim + hoverLight + attentionLight) * reveal;
         }
 
         vec3 background(vec2 uv) {
-          if (panelMode > 0.5) {
-            vec3 base = texture2D(backdrop, uv).rgb * 0.35 * mix(1.0, 0.45, titleVisibility);
-            if (flutedBackgroundEnabled > 0.5) base = texture2D(panels, uv).rgb;
-            return rearEnter(uv, base);
+          float waveLight = 0.0;
+          float reveal = 0.0;
+          vec2 sampleUv = uv;
+          if (menuWaveTime >= 0.0) {
+            float distance = introWaveRadius(uv) - menuWaveTime * ${INTRO_WAVE_SPEED.toFixed(8)};
+            float onset = smoothstep(0.0, 0.12, menuWaveTime);
+            reveal = (1.0 - smoothstep(-0.035, 0.035, distance)) * onset;
+            if (distance < -0.16) return lensColor(uv);
+            vec2 radial = (uv - 0.5) * resolution;
+            float radius = length(radial);
+            float core = exp(-distance * distance / (0.024 * 0.024));
+            float halo = exp(-distance * distance / (0.09 * 0.09));
+            float support = (1.0 - smoothstep(0.10, 0.16, abs(distance))) * onset
+              * smoothstep(0.015, 0.10, radius / min(resolution.x, resolution.y));
+            waveLight = (core * 0.85 + halo * 0.34) * support;
+            sampleUv += radial / max(radius, 1.0) * sin(distance * 30.0) * halo * support
+              * 0.014 * min(resolution.x, resolution.y) / resolution;
           }
-          float along = dot((uv - 0.5) * viewSize, vec2(0.7071, -0.7071));
-          float fade = smoothstep(-5.0, 5.0, along);
-          vec3 tint = mix(vec3(0.0, 0.92, 0.95), vec3(0.005, 0.055, 0.10), fade);
-          return mix(texture2D(backdrop, uv).rgb * 0.35, tint, stripes(uv));
+          float light = mix(0.90, 0.39, introWaveReveal(uv, 1.0));
+          vec3 base = texture2D(backdrop, sampleUv).rgb * light;
+          if (panelMode > 0.5) {
+            if (flutedBackgroundEnabled > 0.5) base = texture2D(panels, sampleUv).rgb;
+            base = rearEnter(sampleUv, base);
+          }
+          if (reveal > 0.0) base = mix(base, lensColor(sampleUv), reveal);
+          return base + vec3(0.70, 0.52, 0.93) * waveLight;
         }
 
         float sourceDistance(vec2 uv) {
@@ -425,63 +463,13 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
           return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
         }
 
-        vec2 ballLocal(vec2 p, int index) {
-          vec2 centre = letterMotion[index].yz;
-          vec2 local = p - centre;
-          float squash = 1.0 - ballSquash[index] * 0.14;
-          local *= vec2(1.0 / squash, squash);
-          vec2 direction = vec2(cos(letterMotion[index].w), sin(letterMotion[index].w));
-          float stretch = 1.0 + letterShapes[index].w;
-          vec2 along = direction * dot(local, direction);
-          return along / stretch + (local - along) * sqrt(stretch);
-        }
-
         float glyphDistance(vec2 uv) {
-          vec2 p = uv * resolution;
-          if (morph <= 0.0) {
-            return sourceDistance(uv);
-          }
-          float result = 10000.0;
-          for (int i = 0; i < 6; i++) {
-            vec4 bounds = glyphBounds[i];
-            vec4 shape = letterShapes[i];
-            int panelIndex = i == 0 ? 0 : (i < 3 ? 1 : (i == 3 ? 2 : 3));
-            float spread = sectionProgress[panelIndex];
-            if (spread >= 1.0) {
-              vec4 panel = panelRects[panelIndex];
-              result = min(result, roundBox(p - panel.xy, panel.zw, min(panelRadius, min(panel.z, panel.w))));
-              continue;
-            }
-            vec2 local = ballLocal(p, i) / shape.z;
-            float sourceScale = mix(1.0, 0.55, shape.x);
-            vec2 source = local / sourceScale;
-            vec2 samplePoint = clamp(source, -bounds.zw, bounds.zw);
-            float glyph = (sourceDistance((samplePoint + bounds.xy) / resolution) + length(source - samplePoint))
-              * sourceScale;
-            float radius = mix(ballRadius * 0.58, ballRadius * 0.7, shape.y);
-            float drop = length(local) - radius;
-            float sourceShape = mix(glyph, drop, shape.x) * shape.z;
-            if (spread <= 0.0) {
-              result = min(result, sourceShape);
-            } else {
-              vec4 panel = panelRects[panelIndex];
-              vec2 panelLocal = p - panel.xy;
-              // A rapid splash from the drop, then a slower liquid front and settling waves.
-              float expansion = 1.0 - pow(1.0 - spread, 3.0);
-              vec2 halfSize = mix(vec2(radius), panel.zw, expansion);
-              float wave = sin(spread * 18.0 - length(panelLocal) * 0.035)
-                * sin(atan(panelLocal.y, panelLocal.x) * 5.0 + spread * 9.0)
-                * 7.0 * sin(spread * 3.141593) * (1.0 - spread);
-              float liquidPanel = roundBox(panelLocal, halfSize, min(panelRadius, min(halfSize.x, halfSize.y))) + wave;
-              result = min(result, liquidPanel);
-            }
-          }
-          return result;
+          return sourceDistance(introTextUv(uv, 0.0));
         }
 
         ${wavePanelShader}
 
-        vec3 panelGlow(vec2 p) {
+        vec3 panelGlow(vec2 p, vec3 sceneTint) {
           vec3 glow = vec3(0.0);
           for (int i = 0; i < ${PANEL_COUNT}; i++) {
             float reveal = smoothstep(0.85, 1.0, sectionProgress[i]);
@@ -491,10 +479,10 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
               float panelDistance = roundBox(p - panel.xy, panel.zw, min(panelRadius, min(panel.z, panel.w)));
               float hover = clamp(panelHover[i], 0.0, 1.0);
               float shimmer = 0.5 + 0.5 * sin(local.x * 2.5 + local.y - surfaceTime * 0.75 * panelMotion + float(i) * 0.85);
-              vec3 tint = mix(panelTint(i), vec3(0.8, 0.75, 0.9), shimmer * 0.22);
+              vec3 tint = mix(mix(sceneTint, panelTint(i), 0.3), vec3(0.8, 0.75, 0.9), shimmer * 0.22);
               float halo = exp(-abs(panelDistance) / mix(7.0, 24.0, hover));
               float contour = 1.0 - smoothstep(0.45, 1.3, abs(panelDistance));
-              vec3 rimTint = mix(panelTint(i), vec3(0.9), 0.25 + shimmer * 0.2);
+              vec3 rimTint = mix(tint, vec3(0.9), 0.25 + shimmer * 0.2);
               glow += (tint * halo * (0.018 + hover * 0.24 + pressPulse[i] * 0.35)
                 + rimTint * contour * (0.12 + hover * 0.80)) * reveal;
             }
@@ -502,45 +490,68 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
           return glow;
         }
 
-        void main() {
-          vec2 p = vUv * resolution;
-          // A single analytic surface covers the entire finished card, including its glass rim.
-          // No interior fast-path boundary: derivative-based waves stay continuous during resize.
-          if (accordionReady > 0.5) {
-            vec3 color = background(vUv);
-            for (int i = 0; i < ${PANEL_COUNT}; i++) {
-              vec4 panel = panelRects[i];
-              vec2 local = p - panel.xy;
-              float radius = min(panelRadius, min(panel.z, panel.w));
-              float d = roundBox(local, panel.zw, radius);
-              float aa = max(0.75, fwidth(d) * 0.75);
-              float shadow = roundBox(local + vec2(0.0, 9.0), panel.zw, radius);
-              color *= 1.0 - (1.0 - smoothstep(-8.0, 26.0, shadow)) * 0.3;
-              if (d < aa) {
-                float bezel = min(17.0, min(panel.z, panel.w) * 0.20);
-                float edge = 1.0 - smoothstep(0.0, bezel, -d);
-                vec2 q = abs(local) - panel.zw + radius;
-                vec2 corner = max(q, 0.0);
-                vec2 normal = length(corner) > 0.0001 ? sign(local) * normalize(corner)
-                  : (q.x > q.y ? vec2(sign(local.x), 0.0) : vec2(0.0, sign(local.y)));
-                vec2 bend = normal * (edge * edge * (1.0 - edge)) * 54.0;
-                vec3 surfaceColor = panelSurface(p + bend, i, d, normal);
-                vec2 sampleUv = (p + normal * edge * 12.0) / resolution;
-                vec2 fringe = normal * edge * 1.5 / resolution;
-                vec3 refracted = vec3(texture2D(backdrop, sampleUv + fringe).r,
-                  texture2D(backdrop, sampleUv).g, texture2D(backdrop, sampleUv - fringe).b) * 0.35 * mix(1.0, 0.45, titleVisibility);
-                vec3 tint = mix(panelTint(i), vec3(0.85, 0.88, 0.95), 0.25);
-                float light = 0.35 + 0.65 * max(dot(normal, normalize(vec2(-0.55, 0.85))), 0.0);
-                vec3 glass = mix(surfaceColor, surfaceColor * 0.55 + refracted * 0.6 + tint * 0.06, edge);
-                glass += tint * pow(edge, 3.0) * light * (0.10 + panelHover[i] * 0.06);
-                color = mix(color, glass, 1.0 - smoothstep(-aa, aa, d));
-              }
+        vec3 readyMenu(vec2 uv) {
+          vec2 p = uv * resolution;
+          int from = int(floor(menuPosition));
+          int to = (from + 1) % ${PANEL_COUNT};
+          float blend = smoothstep(0.0, 1.0, fract(menuPosition));
+          vec3 tint = mix(panelLightTint(from), panelLightTint(to), blend);
+          vec2 samplePoint = p;
+          vec2 titlePoint = p;
+          float coverage = 0.0;
+          float bevel = 0.0;
+          float rimLight = 0.0;
+          int glassPanel = 0;
+          for (int i = 0; i < ${PANEL_COUNT}; i++) {
+            vec4 panel = panelRects[i];
+            vec2 local = p - panel.xy;
+            float radius = min(panelRadius, min(panel.z, panel.w));
+            float d = roundBox(local, panel.zw, radius);
+            if (d < 1.0) {
+              glassPanel = i;
+              coverage = 1.0 - smoothstep(-1.0, 1.0, d);
+              bevel = 1.0 - smoothstep(0.0, min(38.0, min(panel.z, panel.w) * 0.3), -d);
+              vec2 q = abs(local) - panel.zw + radius;
+              vec2 corner = max(q, 0.0);
+              vec2 normal = length(corner) > 0.0001 ? sign(local) * normalize(corner)
+                : (q.x > q.y ? vec2(sign(local.x), 0.0) : vec2(0.0, sign(local.y)));
+              // Return to the undistorted field at the outer silhouette.
+              samplePoint += normal * bevel * (1.0 - bevel) * 56.0;
+              rimLight = bevel * bevel * (0.35 + 0.65 * max(dot(normal, vec2(-0.54, 0.84)), 0.0));
+              bool vertical = resolution.x < 640.0;
+              vec2 axis = vertical ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+              float halfSize = dot(panel.zw, axis);
+              float backFace = smoothstep(halfSize * 1.2, halfSize * 2.0, abs(dot(panel.xy - resolution * 0.5, axis)));
+              titlePoint -= 2.0 * backFace * dot(titlePoint - panel.xy, axis) * axis;
+              break;
             }
-            gl_FragColor = vec4(color + panelGlow(p), 1.0);
+          }
+
+          vec2 wave = menuWaves(samplePoint, from, to, blend);
+          vec3 color = vec3(0.008, 0.007, 0.014) + tint * 0.015;
+          float strength = mix(0.38, 0.70 + panelHover[glassPanel] * 0.29, coverage);
+          color += tint * wave.x * strength;
+          if (coverage > 0.0) {
+            vec3 glassTint = mix(tint, panelLightTint(glassPanel), 0.22);
+            color += coverage * glassTint * (0.012 + rimLight * 0.23
+              + pressPulse[glassPanel] * (0.16 + wave.x * 0.4));
+            color = mix(color, panelTitle(color, titlePoint, glassPanel, glassTint, wave.y), coverage);
+          }
+          return color + panelGlow(p, tint);
+        }
+
+        void main() {
+          if (accordionReady > 0.5) {
+            gl_FragColor = vec4(readyMenu(vUv), 1.0);
+            return;
+          }
+          if (wordmarkOpacity <= 0.0) {
+            gl_FragColor = vec4(lensColor(vUv), 1.0);
             return;
           }
           vec2 contourStep = 0.75 / resolution;
           vec3 color = background(vUv);
+          vec3 revealedBackground = color;
           float distance = glyphDistance(vUv);
           // Keep shadow sampling continuous: an early return creates a visible
           // contour on Chrome's derivative-based shader execution.
@@ -552,8 +563,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
             + glyphDistance(vUv - vec2(0.0, contourStep.y))) * 0.15;
 
           float liquid = smoothstep(0.0, 0.7, entryProgress);
-          float flying = smoothstep(0.0, 0.22, morph);
-          float entrySurface = liquid * (1.0 - flying);
+          float entrySurface = liquid;
           color += vec3(0.009, 0.014, 0.015) * exp(-pow(max(d, 0.0) / 28.0, 2.0)) * liquid;
           // Bencho dark preset: Size 230, Bend 100, Fringe 40.
           float shadowDistance = glyphDistance(vUv + vec2(0.0, 9.0) / resolution);
@@ -579,6 +589,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
             float bevel = min(radius, max(22.0, radius * 0.36));
             float t = clamp(-d / bevel, 0.0, 1.0);
             float edge = pow(1.0 - t, 2.4);
+            vec2 p = vUv * resolution;
             vec2 centre = mix(resolution * 0.5, p, liquid);
             vec2 magnified = centre + (p - centre) / 1.1;
             vec2 offset = normal * edge * bevel * 1.1;
@@ -587,10 +598,6 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
             vec2 fringe = offset * 0.4 / resolution;
             fringe *= 1.0 - entrySurface * 0.95;
             vec3 glass = vec3(background(q + fringe).r, background(q).g, background(q - fringe).b);
-            vec2 frost = vec2(mix(2.2, 6.0, flying)) / resolution;
-            vec3 blurred = (background(q + vec2(frost.x, 0.0)) + background(q - vec2(frost.x, 0.0))
-              + background(q + vec2(0.0, frost.y)) + background(q - vec2(0.0, frost.y)) + glass * 2.0) / 6.0;
-            glass = mix(glass, blurred, flying * 0.9);
             // The foreground transmits most of the rear metal, with a fine
             // neutral silver rim and the same travelling surface reflections.
             glass = mix(glass, background(q) * 0.72 + vec3(0.028)
@@ -601,22 +608,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
             float far = max(dot(normal, -lightDirection), 0.0);
             float light = rim * (0.18 + 0.75 * lit) + rim * far * 0.22 + edge * 0.08;
             light *= 1.0 - entrySurface * 0.55;
-            glass = clamp(glass * mix(1.08, 1.0, flying) + light * mix(vec3(1.0), vec3(0.065, 0.038, 0.105), flying)
-              + vec3(0.020, 0.024, 0.026) * flying, 0.0, 1.0);
-            for (int i = 0; i < ${PANEL_COUNT}; i++) {
-              vec4 panel = panelRects[i];
-              vec2 local = p - panel.xy;
-              if (sectionProgress[i] > 0.0 && abs(local.x) <= panel.z && abs(local.y) <= panel.w) {
-                float bezel = min(17.0, min(panel.z, panel.w) * 0.20);
-                float border = 1.0 - smoothstep(0.0, bezel, -d);
-                vec3 panelColor = panelSurface(p, i, d, normal);
-                // Retain the glass shoulder around the procedural surface.
-                vec3 shoulder = mix(glass, panelColor, 0.2) + mix(pageBlue, pagePurple, 0.5) * 0.3
-                  * border * (0.4 + lit * 0.6);
-                vec3 wavePanel = mix(shoulder, panelColor, smoothstep(1.5, bezel, -d));
-                glass = mix(glass, wavePanel, smoothstep(0.02, 0.6, sectionProgress[i]));
-              }
-            }
+            glass = clamp(glass * 1.08 + light, 0.0, 1.0);
             float aa = max(0.75, fwidth(distance) * 0.75);
             float coverage = entryProgress <= 0.0 ? texture2D(wordmark, vUv).r : 1.0 - smoothstep(-aa, aa, d);
             color = mix(color, glass, coverage);
@@ -624,8 +616,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
           float contourGlow = exp(-pow(d / 1.6, 2.0)) * 0.75
             + exp(-pow(d / 7.0, 2.0)) * 0.22;
           color += vec3(0.065, 0.068, 0.075) * contourGlow * entrySurface;
-          color += panelGlow(p);
-          gl_FragColor = vec4(color, 1.0);
+          gl_FragColor = vec4(mix(revealedBackground, color, introWaveReveal(vUv, 0.0) * wordmarkOpacity), 1.0);
           // Match Bencho: its optical arithmetic outputs display RGB directly.
         }`,
       depthTest: false,
@@ -636,24 +627,29 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
     if (panelScene && panelMaterial) panelScene.add(new Mesh(geometry, panelMaterial));
     const backdropMaterial = createWaveBackgroundMaterial({
       resolution: uniforms.resolution, wavesTime: uniforms.wavesTime,
-      viewSize: uniforms.viewSize, entryProgress: uniforms.entryProgress,
+      viewSize: uniforms.viewSize, introTime: uniforms.introTime,
       cardPointer: uniforms.cardPointer, panelMotion: uniforms.panelMotion,
     });
     backdropScene.add(new Mesh(geometry, backdropMaterial));
+    const menuTarget = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false });
+    menuTarget.texture.generateMipmaps = true;
+    menuTarget.texture.minFilter = LinearMipmapLinearFilter;
     let backdropDirty = true;
     let lastBackdropTime = -1;
     let lastBackdropMotion = -1;
-    let lastBackdropEntry = -1;
+    let lastBackdropIntro = -2;
     const lastBackdropPointer = new Vector2(-10000, -10000);
     const renderFrame = () => {
-      if (backdropDirty || lastBackdropEntry !== uniforms.entryProgress.value || lastBackdropTime !== uniforms.wavesTime.value || lastBackdropMotion !== uniforms.panelMotion.value || !lastBackdropPointer.equals(uniforms.cardPointer.value)) {
+      if (stage !== "ready" && (backdropDirty || lastBackdropIntro !== uniforms.introTime.value
+        || lastBackdropTime !== uniforms.wavesTime.value || lastBackdropMotion !== uniforms.panelMotion.value
+        || !lastBackdropPointer.equals(uniforms.cardPointer.value))) {
         renderer.setRenderTarget(backdropTarget);
         renderer.render(backdropScene, camera);
         renderer.setRenderTarget(null);
         backdropDirty = false;
         lastBackdropTime = uniforms.wavesTime.value;
         lastBackdropMotion = uniforms.panelMotion.value;
-        lastBackdropEntry = uniforms.entryProgress.value;
+        lastBackdropIntro = uniforms.introTime.value;
         lastBackdropPointer.copy(uniforms.cardPointer.value);
       }
       if (panelScene && panelTarget && buildStart !== undefined) {
@@ -661,25 +657,44 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
         renderer.render(panelScene, camera);
         renderer.setRenderTarget(null);
       }
+      if (stage === "ready" || stage === "melting") {
+        uniforms.accordionReady.value = uniforms.titleVisibility.value = 1;
+        // Never bind a render target as a sampler while drawing into it.
+        uniforms.menuTexture.value = backdropTarget.texture;
+        renderer.setRenderTarget(menuTarget);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        uniforms.menuTexture.value = menuTarget.texture;
+        uniforms.accordionReady.value = uniforms.titleVisibility.value = 0;
+      }
       renderer.render(scene, camera);
     };
-    let stripeTravel = 20;
     let width = 0, height = 0;
     let start: number | undefined;
-    let previousElapsed = 0;
+    let introSeconds = INTRO_SECONDS;
+    let menuWaveSeconds = 0;
+    let scrollProgress = 0;
+    let scrollTarget = 0;
+    let introComplete = false;
+    let attentionStart: number | undefined;
     let buildStart: number | undefined;
     let splitStart: number | undefined;
     let enterRequested = false;
     let enterHovered = false;
     let hover = { value: 0, velocity: 0 };
-    let stage: ExperienceStage = "loading";
+    let stage: ExperienceStage = "intro";
     let prepared = false;
     let pointerInside = false;
     let previousFrame: number | undefined;
     const changeStage = (next: ExperienceStage) => {
       stage = next;
-      uniforms.accordionReady.value = Number(next === "ready");
+      if (next === "waiting" && !introComplete) {
+        introComplete = true;
+        attentionStart = performance.now();
+      }
       if (next === "ready") {
+        postponeAutoStep(performance.now());
+        uniforms.wordmarkOpacity.value = 0;
         // Completed panels use analytic shapes; release both CPU and GPU intro masks.
         uniforms.wordmark.value = uniforms.enterWordmark.value = uniforms.surface.value = titleTexture;
         for (const mask of [texture, enterTexture, surfaceTexture]) mask.dispose();
@@ -696,14 +711,23 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
       stageRef.current(next);
     };
     const wake = () => {
-      if (!activeRef.current) departing = false;
+      if (!activeRef.current) {
+        departing = false;
+        postponeAutoStep(performance.now());
+      }
       panelMotion = !motionPreference.matches;
       uniforms.panelMotion.value = Number(panelMotion);
       if (!document.hidden && activeRef.current) renderer.setAnimationLoop(animate);
     };
     wakeRef.current = wake;
+    const scrub = () => {
+      if (introComplete || enterRequested || splitStart !== undefined) return;
+      scrollTarget = introScrollProgress(scrollTrack.scrollTop, scrollTrack.scrollHeight - scrollTrack.clientHeight);
+      wake();
+    };
+    scrollTrack.addEventListener("scroll", scrub, { passive: true });
     const requestEnter = () => {
-      if (stage === "waiting" && !enterRequested) enterRequested = true;
+      if (stage === "waiting" && !enterRequested) { enterRequested = true; wake(); }
     };
     const hoverEnter = () => { enterHovered = true; };
     const leaveEnter = () => { enterHovered = enterButton.matches(":focus-visible"); };
@@ -713,74 +737,110 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
     enterButton.addEventListener("pointerleave", leaveEnter);
     enterButton.addEventListener("focus", hoverEnter);
     enterButton.addEventListener("blur", blurEnter);
+    const centerPanel = (index: number) => {
+      postponeAutoStep(performance.now());
+      carouselTarget = carouselDestination(index, carouselTarget);
+      wake();
+    };
     const panelListeners = panelButtons.map((button, index) => {
-      const select = () => { if (stage === "ready" && !departing) { activePanel = index; wake(); } };
-      const over = (event: PointerEvent) => { if (event.pointerType === "mouse") select(); };
-      const blur = (event: FocusEvent) => {
-        if (!departing && !accordion.contains(event.relatedTarget as Node | null)) { activePanel = null; wake(); }
-      };
-      const open = () => {
-        if (stage !== "ready" || departing) return;
+      const over = () => { activePanel = index; wake(); };
+      const out = () => { activePanel = null; wake(); };
+      const focus = () => { if (stage === "ready" && !departing && button.matches(":focus-visible")) centerPanel(index); };
+      const open = (event: MouseEvent) => {
+        if (stage !== "ready" || departing || (dragged && event.detail > 0)) return;
+        postponeAutoStep(performance.now());
+        if (Math.abs(carouselDestination(index, carouselTarget) - carouselTarget) > 0.01
+          || Math.abs(carouselPosition - carouselTarget) > 0.04) { centerPanel(index); return; }
         departing = true; pressStart = performance.now(); pressedPanel = index;
         wake(); navigateRef.current(index);
       };
       const key = (event: KeyboardEvent) => {
-        const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
-        const backward = event.key === "ArrowLeft" || event.key === "ArrowUp";
-        if (event.key === "Enter" || event.key === " ") {
+        const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
+          : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+        if (direction) {
           event.preventDefault();
-          open();
-        } else if (forward || backward) {
-          event.preventDefault();
-          panelButtons[(index + (forward ? 1 : PANEL_COUNT - 1)) % PANEL_COUNT].focus();
-        } else if (event.key === "Escape") {
-          button.blur();
-          activePanel = null;
-          wake();
+          postponeAutoStep(performance.now());
+          const next = ((Math.round(carouselTarget) + direction) % PANEL_COUNT + PANEL_COUNT) % PANEL_COUNT;
+          panelButtons[next].focus({ preventScroll: true });
         }
       };
       button.addEventListener("pointerenter", over);
-      button.addEventListener("focus", select);
-      const press = (event: PointerEvent) => { if (event.button === 0 && event.isPrimary) open(); };
-      button.addEventListener("pointerdown", press);
+      button.addEventListener("pointerleave", out);
+      button.addEventListener("focus", focus);
       button.addEventListener("click", open);
-      button.addEventListener("blur", blur);
       button.addEventListener("keydown", key);
       return () => {
         button.removeEventListener("pointerenter", over);
-        button.removeEventListener("focus", select);
-        button.removeEventListener("pointerdown", press);
+        button.removeEventListener("pointerleave", out);
+        button.removeEventListener("focus", focus);
         button.removeEventListener("click", open);
-        button.removeEventListener("blur", blur);
         button.removeEventListener("keydown", key);
       };
     });
-    const leaveAccordion = () => {
-      if (!departing && !accordion.matches(":focus-within")) { activePanel = null; wake(); }
+    const dragDown = (event: PointerEvent) => {
+      if (stage !== "ready" || departing || event.button !== 0 || !event.isPrimary) return;
+      postponeAutoStep(performance.now());
+      dragged = false;
+      dragStart = { coordinate: width < 640 ? event.clientY : event.clientX, position: carouselPosition, pointer: event.pointerId };
     };
-    accordion.addEventListener("pointerleave", leaveAccordion);
-    host.dataset.stage = "loading";
+    const dragMove = (event: PointerEvent) => {
+      if (!dragStart || event.pointerId !== dragStart.pointer) return;
+      const vertical = width < 640;
+      const distance = (vertical ? event.clientY : event.clientX) - dragStart.coordinate;
+      if (Math.abs(distance) > 8) {
+        dragged = true;
+        host.setPointerCapture(event.pointerId);
+        const cards = carouselLayout(width, height);
+        const stride = vertical ? cards[0].y - cards[1].y : cards[1].x - cards[0].x;
+        carouselTarget = dragStart.position - distance / stride;
+        wake();
+      }
+    };
+    const dragUp = () => {
+      if (!dragStart) return;
+      postponeAutoStep(performance.now());
+      carouselTarget = Math.round(carouselTarget);
+      dragStart = null;
+      wake();
+    };
+    const wheel = (event: WheelEvent) => {
+      if (stage !== "ready" || departing) return;
+      event.preventDefault();
+      postponeAutoStep(performance.now());
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      if (Math.abs(delta) < 3 || performance.now() - wheelAt < 350) return;
+      wheelAt = performance.now();
+      carouselTarget = Math.round(carouselTarget) + Math.sign(delta);
+      wake();
+    };
+    host.addEventListener("pointerdown", dragDown);
+    host.addEventListener("pointermove", dragMove);
+    host.addEventListener("pointerup", dragUp);
+    host.addEventListener("pointercancel", dragUp);
+    host.addEventListener("wheel", wheel, { passive: false });
+    host.dataset.stage = "intro";
     const resize = new ResizeObserver(() => {
       const nextWidth = host.clientWidth, nextHeight = host.clientHeight;
       if (!nextWidth || !nextHeight || (nextWidth === width && nextHeight === height)) return;
+      if (dragStart && (width < 640) !== (nextWidth < 640)) dragUp();
       width = nextWidth; height = nextHeight;
+      introSeconds = introDuration(width, height);
       const quality = renderResolution(width, height, window.devicePixelRatio);
       maskRatio = quality.maskRatio;
       renderer.setPixelRatio(quality.pixelRatio);
       const aspect = width / height;
       const viewHeight = Math.max(7.3, 5.8 / aspect);
-      stripeTravel = viewHeight * (aspect + 1) / 2 + 7;
       uniforms.viewSize.value.set(viewHeight * aspect, viewHeight);
       uniforms.resolution.value.set(width, height);
       panelMaterial?.uniforms.resolution.value.set(width, height);
       renderer.setSize(width, height);
+      menuTarget.setSize(Math.max(1, Math.round(width * quality.pixelRatio)), Math.max(1, Math.round(height * quality.pixelRatio)));
       panelTarget?.setSize(Math.round(width * quality.pixelRatio), Math.round(height * quality.pixelRatio));
       backdropTarget.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
       backdropDirty = true;
       layoutDirty = true;
-      flightTargets = sectionLayout(width, height);
+      menuWaveSeconds = (Math.hypot(width, height) / (2 * Math.min(width, height)) + INTRO_WAVE_TAIL) / INTRO_WAVE_SPEED;
       host.dataset.layout = width < 640 ? "vertical" : "horizontal";
-      uniforms.ballRadius.value = ballLayout(width).radius;
       const panelRadius = width >= 960 ? Math.min(28, Math.max(22, width * 0.017)) : 22;
       uniforms.panelRadius.value = panelRadius;
       accordion.style.setProperty("--panel-radius", `${panelRadius}px`);
@@ -803,6 +863,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
       if (!disposed) resize.observe(host);
     });
     const move = (event: PointerEvent) => {
+      if (splitStart === undefined) return;
       pointerTarget.set(event.clientX, height - event.clientY);
       wake();
       const rect = host.getBoundingClientRect();
@@ -819,11 +880,11 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
     const animate = (now: number) => {
       if (!activeRef.current) { renderer.setAnimationLoop(null); return; }
       if (!glyphsReady) return;
-      if (skipIntro && stage === "loading") {
+      if (skipIntro && stage === "intro") {
         start = now - 10000; buildStart = now - 10000; splitStart = now - 10000;
         sectionProgress.fill(1);
-        flightTargets.forEach((rect, i) => panelRects[i].set(rect.x, rect.y, rect.width / 2, rect.height / 2));
-        uniforms.panelMode.value = uniforms.morph.value = uniforms.entryProgress.value = uniforms.entryVapor.value = 1;
+        carouselLayout(width, height).forEach((rect, i) => panelRects[i].set(rect.x, rect.y, rect.width / 2, rect.height / 2));
+        uniforms.panelMode.value = uniforms.entryProgress.value = uniforms.entryVapor.value = 1;
         changeStage("ready");
       }
       panelMotion = !motionPreference.matches;
@@ -836,19 +897,27 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
       }
       const dt = previousFrame === undefined ? 0 : (now - previousFrame) / 1000;
       previousFrame = now;
-      if (start === undefined) start = now;
-      const elapsed = (now - start) / 1000;
-      if (stage === "loading" && shouldFinishLoading(previousElapsed, elapsed, readyRef.current)) {
+      if (start === undefined) {
+        start = now;
         buildStart = now;
-        changeStage(FLUTED_BACKGROUND_ENABLED ? "assembling" : "entering");
+      }
+      if (splitStart === undefined && !introComplete) {
+        scrollProgress = stepIntroScroll(scrollProgress, scrollTarget, dt, !panelMotion, introSeconds);
+        hint.style.opacity = String(1 - Math.min(1, scrollProgress / 0.08));
+      }
+      const scrollTime = scrollProgress * introSeconds;
+      const elapsed = splitStart === undefined ? scrollTime : scrollTime + (now - splitStart) / 1000;
+      if (splitStart === undefined) {
+        const next = scrollProgress >= 1 ? "waiting" : "intro";
+        if (stage !== next) changeStage(next);
       }
       if (buildStart !== undefined) {
-        const buildTime = (now - buildStart) / 1000;
+        const buildTime = splitStart === undefined ? scrollTime : introSeconds;
         if (stage === "assembling" && buildTime >= ASSEMBLY_SECONDS) changeStage("entering");
         uniforms.entryProgress.value = entryRevealProgress(buildTime, FLUTED_BACKGROUND_ENABLED);
-        if (stage === "entering" && uniforms.entryProgress.value >= 1) changeStage("waiting");
         if (enterRequested && splitStart === undefined) {
           splitStart = now;
+          sectionProgress.fill(1);
           changeStage("melting");
         }
         const sinceActivation = splitStart === undefined ? undefined : (now - splitStart) / 1000;
@@ -865,16 +934,14 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
             enterButton.style.transform = transform;
           }
         }
-        const sinceFlight = sinceActivation ?? 0;
+        const revealTime = sinceActivation ?? 0;
         if (panelMaterial) {
           panelMaterial.uniforms.buildTime.value = buildTime;
           panelMaterial.uniforms.assemblyLight.value = transitionLight(buildTime);
         }
         uniforms.panelMode.value = 1;
-        uniforms.morph.value = Math.min(1, sinceFlight / MORPH_SECONDS);
         const easing = panelMotion ? 1 - Math.exp(-Math.min(dt, 0.1) * 7) : 1;
         for (let i = 0; i < PANEL_COUNT; i++) {
-          if (stage === "melting") sectionProgress[i] = sectionReveal(sinceFlight, i);
           const pulseTime = (now - pressStart) / 450;
           pressPulse[i] = panelMotion && i === pressedPanel && pulseTime >= 0 && pulseTime < 1 ? Math.sin(pulseTime * Math.PI) * (1 - pulseTime) : 0;
           const target = departing ? panelHover[i] : Number(stage === "ready" && activePanel === i);
@@ -884,10 +951,36 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
             panelHover[i] = value;
             layoutDirty = true;
           }
-          panelWeights[i] = 1 + panelHover[i] * 1.6;
+
+        }
+        if (stage === "ready") {
+          const focused = document.activeElement;
+          const keyboardFocus = accordion.contains(focused) && focused?.matches(":focus-visible");
+          if (!panelMotion || departing || dragStart || keyboardFocus) {
+            postponeAutoStep(now);
+          } else if (autoStepStart === undefined && now >= nextAutoStepAt && carouselPosition === carouselTarget) {
+            autoStepStart = now;
+            carouselTarget += 1;
+          }
+        }
+        let nextPosition = !panelMotion ? carouselTarget
+          : carouselPosition + (carouselTarget - carouselPosition) * (1 - Math.exp(-Math.min(dt, 0.1) * 8));
+        if (autoStepStart !== undefined) {
+          const progress = Math.min(1, (now - autoStepStart) / CAROUSEL_AUTO_STEP_MS);
+          const eased = progress * progress * (3 - 2 * progress);
+          nextPosition = carouselTarget - 1 + eased;
+          if (progress === 1) {
+            autoStepStart = undefined;
+            nextAutoStepAt = now + CAROUSEL_AUTO_PAUSE_MS;
+          }
+        }
+        if (nextPosition !== carouselPosition) {
+          carouselPosition = Math.abs(nextPosition - carouselTarget) < 0.0001 ? carouselTarget : nextPosition;
+          layoutDirty = true;
         }
         if (layoutDirty) {
-          const sections = sectionLayout(width, height, panelWeights);
+          uniforms.menuPosition.value = ((carouselPosition % PANEL_COUNT) + PANEL_COUNT) % PANEL_COUNT;
+          const sections = carouselLayout(width, height, carouselPosition);
           for (let i = 0; i < PANEL_COUNT; i++) {
             const rect = sections[i];
             panelRects[i].set(rect.x, rect.y, rect.width / 2, rect.height / 2);
@@ -896,7 +989,10 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
             button.style.top = `${height - rect.y - rect.height / 2}px`;
             button.style.width = `${rect.width}px`;
             button.style.height = `${rect.height}px`;
-            button.setAttribute("aria-expanded", String(activePanel === i));
+            const selection = autoStepStart === undefined ? carouselTarget : carouselPosition;
+            const centered = ((Math.round(selection) % PANEL_COUNT) + PANEL_COUNT) % PANEL_COUNT === i;
+            button.setAttribute("aria-current", String(centered));
+            button.setAttribute("aria-description", centered ? "Открыть раздел" : "Переместить в центр");
             const open = panelHover[i];
             const padding = width >= 960 ? Math.min(36, Math.max(18, width * 0.0215)) : 18;
             button.style.setProperty("--panel-open", String(open));
@@ -904,33 +1000,11 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
           }
           layoutDirty = false;
         }
-        if (stage === "melting") for (let i = 0; i < 6; i++) {
-          const progress = letterFlightProgress(sinceFlight, i);
-          const arrival = letterFlightArrival(i);
-          const sinceArrival = sinceFlight - arrival - SECTION_UNFOLD_SECONDS;
-          ballSquash[i] = ballBounce(sinceArrival);
-          const shape = letterShape(progress, sinceArrival);
-          const bounds = glyphBounds[i];
-          const x = bounds.x;
-          const y = bounds.y;
-          const target = flightTargets[LETTER_PANELS[i]];
-          const dx = target.x - x, dy = target.y - y;
-          const travel = ballTravel(progress);
-          const px = x + dx * travel, py = y + dy * travel;
-          const travelDelta = ballTravel(Math.min(1, progress + 0.001)) - ballTravel(Math.max(0, progress - 0.001));
-          const speed = Math.hypot(dx, dy) * travelDelta
-            / (0.002 * SECTION_FLIGHT_SECONDS * Math.max(width, height));
-          letterShapes[i].set(shape.gather, shape.open, shape.size, Math.min(0.24, speed * 0.16));
-          letterMotion[i].set(progress, px, py, Math.atan2(dy, dx));
-          flowSources[i + 1].x = px / width;
-          flowSources[i + 1].y = py / height;
-          flowSources[i + 1].active = splitStart !== undefined && progress > 0 && progress < 1;
-        }
-        if (stage === "melting" && sinceFlight >= TRANSITION_SECONDS) changeStage("ready");
-      } else {
-        const phase = (elapsed % LOADING_CYCLE_SECONDS) / LOADING_MOTION_SECONDS;
-        for (let i = 0; i < STRIPE_COUNT; i++) {
-          uniforms.stripePositions.value[i] = stripePosition(phase, i, stripeTravel, false);
+        if (stage === "melting") {
+          uniforms.menuWaveTime.value = revealTime;
+          const fade = Math.max(0, (revealTime - menuWaveSeconds) / WORDMARK_FADE_SECONDS);
+          if (!panelMotion || fade >= 1) changeStage("ready");
+          else uniforms.wordmarkOpacity.value = 1 - fade * fade * (3 - 2 * fade);
         }
       }
       if (panelMaterial && flow && flowTexture) {
@@ -941,19 +1015,21 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
         if (flow.updateMany(dt, flowSources, width / height)) flowTexture.needsUpdate = true;
         panelMaterial.uniforms.time.value = elapsed;
         panelMaterial.uniforms.driftTime.value = splitStart === undefined ? 0
-          : Math.max(0, (now - splitStart) / 1000 - TRANSITION_SECONDS);
+          : Math.max(0, (now - splitStart) / 1000 - menuWaveSeconds);
       }
+      uniforms.introTime.value = stage === "intro" ? elapsed : -1;
       if (panelMotion) uniforms.wavesTime.value += Math.min(dt, 0.1);
       uniforms.cardPointer.value.lerp(pointerTarget, panelMotion ? 1 - Math.exp(-Math.min(dt, 0.1) * 8) : 1);
-      uniforms.titleVisibility.value = splitStart === undefined ? 0
-        : (panelMotion ? Math.max(0, Math.min(1, ((now - splitStart) / 1000 - TRANSITION_SECONDS) / 0.65)) : Number(stage === "ready"));
+      const noticeTime = attentionStart === undefined ? -1 : (now - attentionStart) / 1400;
+      uniforms.entryAttention.value = panelMotion && stage === "waiting" && noticeTime >= 0 && noticeTime < 1
+        ? Math.sin(noticeTime * Math.PI) ** 2 : 0;
       uniforms.surfaceTime.value = elapsed;
       renderFrame();
-      previousElapsed = elapsed;
-      if (stage === "ready" && !panelMotion && uniforms.morph.value === 1) renderer.setAnimationLoop(null);
+      if (!panelMotion && (splitStart === undefined || stage === "ready")) renderer.setAnimationLoop(null);
     };
     let hiddenAt: number | undefined;
     const visibilityChange = () => {
+      postponeAutoStep(performance.now());
       if (document.hidden) {
         hiddenAt = performance.now();
         renderer.setAnimationLoop(null);
@@ -962,6 +1038,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
         if (start !== undefined) start += pause;
         if (buildStart !== undefined) buildStart += pause;
         if (splitStart !== undefined) splitStart += pause;
+        if (attentionStart !== undefined) attentionStart += pause;
         hiddenAt = undefined;
         previousFrame = undefined;
         wake();
@@ -977,8 +1054,13 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
       document.removeEventListener("visibilitychange", visibilityChange);
       motionPreference.removeEventListener("change", wake);
       resize.disconnect();
+      scrollTrack.removeEventListener("scroll", scrub);
       panelListeners.forEach((remove) => remove());
-      accordion.removeEventListener("pointerleave", leaveAccordion);
+      host.removeEventListener("pointerdown", dragDown);
+      host.removeEventListener("pointermove", dragMove);
+      host.removeEventListener("pointerup", dragUp);
+      host.removeEventListener("pointercancel", dragUp);
+      host.removeEventListener("wheel", wheel);
       enterButton.removeEventListener("click", requestEnter);
       enterButton.removeEventListener("pointerenter", hoverEnter);
       enterButton.removeEventListener("pointerleave", leaveEnter);
@@ -990,6 +1072,7 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
       renderer.setAnimationLoop(null);
       geometry.dispose();
       material.dispose();
+      menuTarget.dispose();
       panelMaterial?.dispose();
       panelTarget?.dispose();
       flowTexture?.dispose();
@@ -1005,10 +1088,17 @@ export function GlassIntro({ readyToExit, onStageChange, onNavigate, active = tr
   }, []);
 
   return <div ref={hostRef} className="glass-intro">
+    <div ref={scrollRef} className="intro-scroll" tabIndex={0} aria-label="Прокрутите, чтобы раскрыть интро">
+      <div className="intro-scroll-distance" />
+    </div>
+    <div ref={hintRef} className="intro-scroll-hint">
+      <span>SCROLL DOWN TO REVEAL</span>
+      <span className="intro-scroll-line" aria-hidden="true" />
+    </div>
     <main ref={accordionRef} className="accordion-controls" aria-label="Основной контент" aria-hidden="true">
       {PANEL_TITLES.map((title, index) => (
         <button key={index} className="accordion-panel" style={{ "--card-color": SITE_SECTIONS[index].color } as React.CSSProperties} type="button" disabled aria-hidden="true"
-          aria-label={title} aria-expanded="false">
+          aria-label={title}>
           <span className="panel-chrome" aria-hidden="true">
             <span className="panel-body">
               <span className="panel-title">{title}</span>

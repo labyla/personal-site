@@ -1,5 +1,6 @@
 // Flute profile adapted from shaders 4.0.6 (MIT; docs/SHADERS_LICENSE.txt).
 import { ShaderMaterial, type Texture, Vector2, Vector3 } from "three";
+import { menuGrainShader } from "./menu-grain";
 
 export function createPanelMaterial(flowTexture: Texture) {
     const uniforms = {
@@ -15,15 +16,17 @@ export function createPanelMaterial(flowTexture: Texture) {
       assemblyLight: { value: 0 },
     };
     return new ShaderMaterial({
-      uniforms,
+      uniforms: { ...uniforms, wavesTime: uniforms.time },
       vertexShader: `varying vec2 vUv;
         void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `
         varying vec2 vUv;
         uniform vec2 resolution;
         uniform float buildTime, assemblyLight, time, driftTime, coverMode, interactive;
+        uniform float wavesTime;
         uniform vec3 transitionTint;
         uniform sampler2D flowField;
+        ${menuGrainShader}
         float liquid(vec2 uv) {
           vec2 e = vec2(1.0 / 128.0);
           float density = texture2D(flowField, uv).r
@@ -75,6 +78,13 @@ export function createPanelMaterial(flowTexture: Texture) {
             float swirl = 0.5 + 0.5 * sin(dot(refracted, tangent) * 1.7 + time * 0.18
               + sin(dot(refracted, normal) * 1.7 - time * 0.12));
             vec3 glass = vec3(0.004 + swirl * 0.004 + 0.008 * bevel + rim * 0.025);
+            if (coverMode > 0.5) {
+              // The home-screen fluid field lies beneath the existing lenses:
+              // sample refracted coordinates so every flute bends the same scene.
+              vec3 tint = transitionTint / max(max(max(transitionTint.r, transitionTint.g), transitionTint.b), 0.001);
+              vec3 water = silverMenu(uv);
+              glass += water * mix(vec3(1.0), tint, 0.22) * (0.48 + bevel * 0.22);
+            }
             glass += vec3(0.03, 0.038, 0.045) * moving * (0.2 + bevel);
             glass += cyan * flow * (0.4 + bevel * 0.45 + rim * 0.35);
             color = mix(color, glass, mask);

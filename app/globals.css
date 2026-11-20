@@ -44,7 +44,7 @@ body {
   inset: 0;
   overflow: clip;
   background: #000000;
-  touch-action: none;
+  touch-action: pan-y;
 }
 
 .glass-intro canvas {
@@ -53,9 +53,48 @@ body {
   height: 100%;
 }
 
+.intro-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.intro-scroll::-webkit-scrollbar { display: none; }
+.intro-scroll:focus-visible { outline: 1px solid #737681; outline-offset: -1px; }
+.intro-scroll-distance { height: 400%; pointer-events: none; }
+.intro-scroll-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  pointer-events: none;
+  color: #aeb0bb;
+  font: 300 clamp(12px, 1.6vw, 22px) Arial, sans-serif;
+  letter-spacing: 0.26em;
+  text-align: center;
+}
+.intro-scroll-line {
+  width: 1px;
+  height: 84px;
+  background: linear-gradient(#9b9da5, transparent);
+}
+.glass-intro[data-stage="waiting"] .intro-scroll,
+.glass-intro[data-stage="melting"] .intro-scroll,
+.glass-intro[data-stage="ready"] .intro-scroll,
+.glass-intro[data-stage="waiting"] .intro-scroll-hint,
+.glass-intro[data-stage="melting"] .intro-scroll-hint,
+.glass-intro[data-stage="ready"] .intro-scroll-hint { display: none; }
+
 .enter-button {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -103,8 +142,16 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+.glass-intro[data-stage="ready"] { touch-action: pan-y; }
+
 .glass-intro[data-stage="ready"] .accordion-panel {
+  touch-action: pan-y;
   pointer-events: auto;
+}
+
+@media (width < 640px) {
+  .glass-intro[data-stage="ready"],
+  .glass-intro[data-stage="ready"] .accordion-panel { touch-action: pan-x; }
 }
 
 .accordion-panel:focus-visible {

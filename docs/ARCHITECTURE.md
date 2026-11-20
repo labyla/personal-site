@@ -1,5 +1,72 @@
 # Architecture
 
+## 2026-11-20 — Shared menu waves behind liquid glass
+
+The menu draws one continuous procedural ribbon field across the screen.
+Transparent cards amplify this field and refract it along their bevels.
+The field keeps the original wave scale and section palette under a centred
+card. Wave phase, background tint and glass lighting transition together
+using the animated carousel position, including at the loop.
+
+
+## 2026-11-20 — Idle carousel playback
+
+The ready carousel starts or resumes autoplay after 1.5 seconds without
+manual input. Automatic steps take 1.5 seconds on the current layout axis,
+with a one-second pause between steps.
+Manual wheel, drag and keyboard navigation defer the next step. Pointer
+movement alone does not defer playback. Playback pauses for
+keyboard focus, active drags, hidden tabs and reduced motion.
+
+
+## 2026-11-20 — Lilac reveal wave and vertical mobile carousel
+
+ENTER sends the intro's expanding, refracting wave across the ready menu
+with a lilac crest. The glass wordmark stays in place until the wave clears
+the screen, then fades over 0.65 seconds. Reduced motion enters immediately.
+Menu cards scroll top to bottom below 640 pixels, with drag, snapping and
+optical distortion along that axis. Desktop uses the horizontal carousel.
+
+
+## 2026-11-20 — Reveal the ready menu through labyla
+
+ENTER fades the finished carousel into the labyla glyphs first. The silver
+contours then move outward with the expanding glyphs, joining into a single
+front that fills the viewport. The full transition lasts 1.65 seconds. Reduced
+motion opens the finished menu immediately. Side-lens displacement and texture
+sampling now join smoothly at the edge of the central zone to remove the seam.
+During expansion, the mask softens into a refracting wave with a silver crest, a diffuse halo and a weaker trailing pulse.
+
+
+## 2026-11-20 — Dim inactive carousel headings
+
+Owner requests strongly muted side-panel text and normal text on the main panel.
+The wave shader now scales heading coverage from8% off-centre to100% at centre,
+using a smoothstep of the actual animated panel position. Dragging and snapping
+therefore fade text continuously without hover restoring side-title brightness.
+Only lettering coverage changes; ribbons and the side lens retain their levels.
+
+
+## 2026-11-15 — Liquid-glass carousel with a folded side lens
+
+Replace hover-expanding menu layout with an infinite horizontal four-section
+carousel. ABOUT ME starts centred. Side click centres a card; a settled central
+click opens its existing route. Drag/swipe, debounced wheel and keyboard arrows
+snap to centre with exponential easing; reduced motion settles immediately.
+Retain coloured procedural ribbons, desktop vertical/mobile horizontal headings,
+intro glyph flights, title/background fade and resident page transitions.
+
+The side lens follows the Warp Carousel reference: mirrored backs, a folded
+horizontal source strip, vertically flared geometry, channel-specific optical
+scales and a progressively blurred outer footprint. A menu-only postprocess
+samples one bounded mipmapped render target; intro and content rendering retain
+their existing paths. Dispose/resize the target with the shared renderer.
+
+References: https://21st.dev/@louisstudios/components/warp-carousel and
+https://21st.dev/@harshjadhavconnect/components/liquid-glass-carousel.
+No reference assets, packages or remote runtime dependencies added.
+
+
 Current return input (2026-11-10): menu is interactive from return start, including
 hover, keyboard and superseding navigation; transition overlays use default cursor.
 
@@ -17,15 +84,14 @@ Current cards (2026-11-10): four cards use the former aurora/Cinematic Light Bea
 
 ## Overview
 
-Next.js App Router, TypeScript, React and Three.js. app/page.tsx mounts SiteExperience, which owns loading -> assembling -> entering -> waiting -> melting -> ready. The earlier shaders-based Prisma background remains intact but unmounted.
+Next.js App Router, TypeScript, React and Three.js. app/page.tsx mounts SiteExperience, which owns intro -> waiting -> melting -> ready. The earlier shaders-based Prisma background remains intact but unmounted.
 
 ## Components and responsibilities
 
-- components/glass-intro.tsx: Canvas2D glyph masks and packed signed distances, responsive layout, fullscreen glass-text shader, six cyan-to-deep-teal gradient background stripes, resize and renderer lifecycle.
-- components/site-experience.tsx: resource readiness and phase orchestration.
+- components/glass-intro.tsx: Canvas2D glyph masks and packed signed distances, responsive layout, fullscreen glass-text shader, four shared spatial wave reveals, resize and renderer lifecycle.
+- components/site-experience.tsx: intro/menu and navigation phase orchestration.
 - components/panel-material.ts: preserved black-panel shader, staggered assembly and cyan pointer response. Its scene/material/target and PointerFlow are only allocated when the fluted background is enabled.
-- components/loading-timeline.ts: full loading-cycle boundary and assembly duration.
-- components/stripe-motion.ts: six-stripe motion with optional non-wrapping tail.
+- components/loading-timeline.ts: four-wave intro duration and preserved assembly/menu geometry.
 - components/pointer-flow.ts: 128x128 CPU velocity/liquid field shared by one cursor and six independently moving buttons, with advected persistent trails and decay.
 - components/intro-surface.ts: shared GLSL sheet coordinates, analytic slopes and ribbons for background/ENTER deformation and silver reflections.
 - components/wave-background.ts: half-resolution backdrop using intro-surface.ts, sampled by glass-intro at .35 intensity. Cursor/time/motion uniforms share the menu lifecycle.
@@ -740,3 +806,242 @@ flow. Add low-key directional reflections and faint chromatic edge light so
 curvature remains visible at idle. Existing section tint/readable content stay.
 Intro/menu materials and disabled original panel path remain unchanged.
 No extra pass/texture/dependency; existing time freeze handles reduced motion.
+
+
+## 2026-11-13 — Fluid field behind section-page glass panels
+
+Owner requested combining the home-screen fluid backdrop with existing content
+page panels. Reuse menuGrainShader in panel-material.ts for coverMode only.
+Sample the same smooth silver field at the flutes' refracted coordinates, with
+a subdued section-colour tint. Preserve current straight panel geometry, pointer
+flow, assembly/retraction and content. wavesTime aliases the existing time
+uniform, keeping pause/reduced-motion behaviour without a new clock or renderer.
+No extra render target, pass, texture or dependency. Intro/menu unchanged.
+
+
+## 2026-11-13 — Calm Silk motion on the home backdrop
+
+Owner requested the animation from Calm Violet Silk while keeping current colours
+and other visuals. Reference: https://cdn.21st.dev/dhxwhy/calm-violet-silk-shader-hero-background/default/bundle.1791647137501-4ba0b088-6e62-4b58-86f5-d72caf697c1b.html
+Adapt its four sequential cosine folds, scale1.2, seed7, time scale.328 and slow
+drift in wave-background.ts. Use existing silver stops and cyan/deep-teal loader
+tint with the existing ENTER crossfade and menu dimming. Smooth pointer swirl
+uses the existing pointer/motion uniforms. Omit reference violet colours/grain.
+Keep menu-card waves, ENTER materials and content-page simplex/flute background.
+Reuse half-resolution target and paused/reduced-motion clock; no extra passes
+or dependencies. This supersedes only the homepage's earlier simplex field.
+
+
+## 2026-11-15 — Bright radial-wave loading
+
+Replace the six loading stripes with outward, organic radial pulses inspired by
+https://21st.dev/@designali-in/components/shader-lines. Use smooth Gaussian crests,
+noise-bent radii and radial refraction inside the existing half-resolution
+wave-background material. Bright cores and broad soft halos retain cyan/deep-
+teal loading colours; all three slow pulses leave the viewport before ENTER
+reveal; then the usual silver backdrop/menu dimming returns. Retain labyla optics, readiness gating,
+ENTER input, card waves and section-page panels. At least three slow pulses play,
+even when resources are ready early. Cycle length is derived from the farthest
+viewport corner plus the halo/noise margin; incomplete resources repeat whole
+cycles. No pulse fade at ENTER: the last wave physically clears the viewport.
+Existing wavesTime freezes under reduced motion; no extra canvas, renderer, render target or dependency.
+Remove unused stripe runtime/module/tests; preserve loading-readiness tests.
+
+Checkout correction: the interrupted Calm Silk trial recorded above is not
+present in wave-background.ts. The current simplex water field is retained as
+the actual baseline, matching the owner's request to adapt to the current
+background. Historical silk notes do not describe the active implementation.
+
+
+## 2026-11-15 — Loading pulses belong to the water surface
+
+Owner requested waves travelling through the background rather than over it.
+In wave-background.ts replace additive ring emission with multiplicative lighting
+of silverMenu's existing forms, and increase radial UV displacement .014 -> .055.
+Dark gaps remain dark while the water stretches/compresses and its highlights
+intensify. Retain three slow pulses, cyan/deep-teal palette, full viewport exit
+before ENTER, readiness gating and the same render target/clock. No new samples,
+passes or dependencies; content-page background and menu-card shaders unchanged.
+
+
+## 2026-11-15 — One-shot four-wave intro, not a resource loader
+
+Owner replaces loading with an intro: initial black; wave1 reveals the cyan/teal
+water, wave2 reveals glass labyla, wave3 leaves silver water behind, wave4 reveals
+ENTER. Restore additive luminous fronts and .014 refraction from the earlier
+pulse design. Retain the original simplex-noise radius warp (2.4 scale/.075 amplitude),
+Gaussian crests, halo and .014 refraction exactly. Shared introWaveShader
+radius/reveal masks in background and text
+keep the four fronts aligned. Revealed pixels persist behind each front. Start
+with .4s black, retain .55 wave speed. Each wave fully clears the viewport,
+then waits .5s before the next starts. Finish only after wave4 clears
+the farthest corner. Enable ENTER at sequence completion. Play once regardless
+of resource readiness; a separate loading screen is deferred to future work.
+Rename live phase to intro and remove resource-readiness props/state/effect and
+repeat-cycle gating. Existing glyph preparation still precedes the visible
+clock. Reduced motion skips directly to the completed ENTER composition. Preserve
+ENTER hover/activation, card flights/navigation and content backgrounds. Reuse
+current renderer/half-resolution target; no added dependencies or passes.
+
+
+## 2026-11-15 — Combine water and wordmark reveal
+
+Owner combines the first two intro stages. Exactly three original-shape pulses
+remain: wave1 reveals cyan/teal water and labyla together, wave2 leaves silver
+water, wave3 reveals ENTER. Each wave clears the entire viewport, then pauses
+.5s before the next. Keep .4s initial black, .55 speed, original noise/crest/halo
+and refraction, one-shot timing and reduced-motion bypass. This supersedes the
+four-wave mapping above; no separate resource loader is introduced.
+
+
+## 2026-11-15 — Four stages with internal pulses after the first
+
+Owner restores separate water and labyla reveals: four sequential stages reveal
+water, labyla, silver, ENTER. Only wave1 emits the original additive luminous
+crest (.014 refraction). Waves2-4 instead multiply native water illumination
+(core3/halo.65) and displace its UVs by .055, as in the earlier integrated
+version. Preserve the original noise radius, .55 speed, .4s black start and .5s
+pause after each wave fully clears the viewport. Shared masks, one-shot intro,
+reduced-motion bypass and navigation remain. No extra samples/passes/dependencies.
+
+
+## 2026-11-15 — Combined first reveal with watery labyla
+
+Owner combines water and labyla into wave1 and requests a water-like text
+appearance. Three stages now reveal water+labyla, silver, ENTER. During wave1
+only, displace the actual labyla distance-mask sampling radially/tangentially
+with a narrow decaying wake tied to the same original noise radius/front.
+Letters refract/stretch locally and settle to the unchanged crisp silhouette;
+no static image or persistent blur. Preserve first additive crest, later
+internal water illumination/deformation, .55 speed, .5s gaps after full exit,
+black start, reduced-motion bypass and navigation. No extra render passes.
+
+
+## 2026-11-15 — Brighter backdrops and watery ENTER reveal
+
+Owner requests brighter first water background, slightly brighter silver and
+the same watery appearance for ENTER. Main backdrop gain .75 -> .90 for cyan/
+teal, .35 -> .39 for silver. Share introTextUv between labyla glyph-distance
+sampling (wave0) and ENTER local mask coordinates (wave2). Both use identical
+radial/tangential transient refraction at their own fronts and return to the
+original crisp contour. Retain three stages, original impulse shape, .5s pauses,
+reduced-motion bypass and ENTER hover/activation. No extra samples or passes.
+
+
+## 2026-11-15 — Combine silver and ENTER into the second wave
+
+Owner merges the last two stages. Two sequential pulses now reveal water+labyla,
+then silver+ENTER together. Move both ENTER reveal and watery mask distortion
+to wave1 (zero-based), matching silver conversion. Preserve initial luminous
+front, internal second pulse, .90/.39 gains, .5s post-exit gap, original speed,
+reduced-motion bypass and activation. Duration now ends after wave2 exits.
+
+
+## 2026-11-15 — Refracted light on the home water background
+
+Owner requests more light refraction/depth. In wave-background.ts derive smooth
+optical normals from three samples of the existing water field at .008
+short-side spacing. Refract one water sample by normal.xy*.012 and add broad/
+sharp moving specular reflections plus grazing-edge light. Highlights depend
+on existing height/slope, preserving dark gaps. Keep cyan/silver tint, gains,
+two-stage reveals, original pulse shape and typography/input unchanged. Existing
+clock pauses light under reduced motion/hidden tabs. Four field samples total
+at half CSS resolution, no extra pass/target/dependency. Content shaders stay.
+
+
+## 2026-11-15 — Reversible scroll-controlled intro
+
+Owner requests scrubbed reveals and a dark initial scroll prompt. Add a native
+focusable scroll surface (three viewport heights of travel) with pan-y touch
+and hidden scrollbar. Its clamped progress drives both intro timing and every
+pre-activation visual clock, including water, refraction, text and highlights.
+Reverse scroll reverses the two-stage sequence; stopping scroll freezes the
+entire scene and suspends rendering. Pointer motion cannot inject animation
+before ENTER. At full progress ENTER enables; scrolling back disables it again.
+ENTER wakes the renderer and keeps existing autonomous flights/menu/navigation.
+Initial SCROLL DOWN TO REVEAL in muted silver with a fine fading vertical line
+disappears as progress advances. No time-based hint animation. Reduced motion
+still uses scroll progress, suppressing existing deformations; no auto skip.
+Keep palette, brighter optics, original wave shape, two stage mapping and
+original .5s timeline gap (now a fixed interval of scroll travel). Existing
+section-page scroll/menus unaffected. Native wheel, keyboard and touch scrolling
+share the same DOM scroll position; no wheel/touch interception or dependency.
+
+
+## 2026-11-15 — Live ambient motion while scroll progression rests
+
+Owner refines scroll behaviour: freeze progression, not the water. Keep introTime
+from native scroll progress but let wavesTime run independently for water,
+refraction, light and subtle noise-warp motion. Add +/-10% slow pulse brightness
+breathing. The front's mean travel stays tied to scroll; no automatic stage
+advance. Continue normal render loop at idle; reduced motion still freezes
+ambient time and stops idle rendering. Hint and reverse scrolling retained.
+This supersedes the prior full-freeze choice. No extra renderer/dependency.
+
+
+## 2026-11-15 — Smooth scroll playback and committed finale
+
+Owner requests continuous video-like scrolling, no rewind after completion and
+a one-shot ENTER attention flash. Native scroll now supplies target progress;
+frame-rate-independent exponential easing (.18s time constant) continuously
+drives the whole reveal timeline. Stop input gently catches up; ambient water
+and pulse breathing remain live. Reduced motion uses target directly.
+
+At visual completion latch introComplete, ignore future scrub updates, hide
+scroll surface/hint and retain final progress through keyboard/wheel attempts.
+ENTER receives one 1.4s sine-squared silver fill/rim/halo flash, separate from
+hover. It respects hidden-tab pause, suppresses animation under reduced motion
+and ends on activation. Existing menu/navigation retained. Two easing tests
+cover monotonic approach/exact settling/reversal and 60vs120Hz equivalence.
+
+
+## 2026-11-15 — Cap scrub playback at original 1x tempo
+
+Owner clarifies fast input must play the original sequence, not accelerate it.
+Limit eased progress per frame to dt/introSeconds (both directions); fast native
+scroll sets a distant target while the visual timeline advances at most one
+original second per second. Retain .18s smoothing near target and exact settling
+within the rate bound. Final latch/attention occur after visual completion, not
+after input reaches the end. Reduced motion still uses target directly.
+A speed-cap test verifies that three seconds of catch-up cannot advance more
+than three original seconds. This supersedes unrestricted exponential catch-up.
+
+
+## 2026-11-15 — Central liquid blot bursts to reveal the menu
+
+Owner replaces post-ENTER glyph flights: glass labyla gathers into one smooth
+SDF-unioned central blot over1.3s, holds .35s, then bursts into a brief flash,
+eight fading droplets and an outward noise-bent wave. The same per-pixel wave
+mask reveals fixed menu cards including text/shadows/rims and dims backdrop to
+its existing .45 gain behind the front. Remove six-letter flight runtime and
+its orphan uniforms/imports; preserve historical helpers/tests. Current menu
+card bounds/colours/expansion/navigation stay unchanged. Release glyph textures
+and enable native menu buttons only after the wave clears the farthest corner.
+Use current renderer/clock, pause hidden tabs, skip to menu under reduced motion.
+No added target/texture/dependency. Intro scroll, final latch and attention stay.
+
+
+## 2026-11-15 — Direct wave wipe to the ready menu
+
+Owner rejects blot/burst choreography. ENTER immediately starts the original
+noise-bent reveal front at .55 speed, matching ENTER reveal. Composite the
+unchanged outgoing intro with a fully prepared menu using one per-pixel mask.
+Outgoing labyla/ENTER remain ahead of the front; behind it, cards are already
+in final geometry and background is dimmed. No gather, explosion, droplets,
+flights, card construction or global outgoing-text fade. readyMenu is shared
+by the incoming composition and final ready state. Unlock menu input/release
+glyph masks only when the wave exits every corner; reduced motion skips to
+ready. Preserve scroll/attention/ambient optics and section navigation. This
+supersedes the interrupted blot trial above. No extra render target/dependency.
+
+
+## 2026-11-15 — Restore labyla flights and smooth background dimming
+
+Owner restores the earlier post-ENTER animation. Restore original six-glyph
+flight/drop-to-card SDF and its position/shape uniforms from the prior source;
+six letters travel directly into four cards and unfold with original timing.
+Restore ENTER evaporation and .65s global title/background crossfade after
+TRANSITION_SECONDS. Retain current .90/.39 backdrop gains/reflections, watery
+intro lettering, scroll smoothing/1x cap, final latch and attention pulse. Remove
+the trial menu wave clock/helper/test and blot/explosion path. Reduced motion
+completes directly to ready menu. Existing card style/navigation preserved.

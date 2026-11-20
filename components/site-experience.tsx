@@ -17,8 +17,7 @@ type Transition = { to: string; index: number; phase: NavigationPhase; method: "
 export function SiteExperience({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [pageReady, setPageReady] = useState(false);
-  const [stage, setStage] = useState<ExperienceStage>("loading");
+  const [stage, setStage] = useState<ExperienceStage>("intro");
   const [transition, setTransition] = useState<Transition | null>(null);
   const transitionRef = useRef(transition);
   transitionRef.current = transition;
@@ -46,13 +45,6 @@ export function SiteExperience({ children }: { children: ReactNode }) {
     startTransition("/", lastIndex.current, cameFromMenu.current ? "back" : "replace");
   }, [startTransition]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const onLoad = () => { void document.fonts.ready.then(() => { if (!cancelled) setPageReady(true); }); };
-    if (document.readyState === "complete") onLoad();
-    else window.addEventListener("load", onLoad, { once: true });
-    return () => { cancelled = true; window.removeEventListener("load", onLoad); };
-  }, []);
   useEffect(() => {
     SITE_SECTIONS.forEach(section => router.prefetch(`/${section.slug}`));
   }, [router]);
@@ -107,7 +99,7 @@ export function SiteExperience({ children }: { children: ReactNode }) {
     <ReturnContext.Provider value={returnToMenu}>
       <div className="site-experience" data-stage={stage} data-view={menuVisible ? "menu" : "section"} data-transition={transition?.phase ?? "background"} aria-busy={(!!transition && !returning) || (pathname === "/" && stage !== "ready" && stage !== "waiting")}>
         <div inert={!!transition && !returning}>
-          <GlassIntro readyToExit={pageReady} onStageChange={setStage} onNavigate={openSection} active={menuVisible} skipIntro={skipIntro.current} />
+          <GlassIntro onStageChange={setStage} onNavigate={openSection} active={menuVisible} skipIntro={skipIntro.current} />
         </div>
         <div inert={!!transition}>{children}</div>
         {(transition || pathname !== "/") && <PageTransition phase={transition?.phase ?? "background"} color={SITE_SECTIONS[backgroundIndex].color} onComplete={completePhase} />}
