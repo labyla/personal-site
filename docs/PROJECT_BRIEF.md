@@ -1,5 +1,20 @@
 # Project brief
 
+## 2026-11-23 — Liquid Editorial portfolio
+
+The root document contains one scrollable portfolio with About, Projects,
+Experience and Contact chapters. The original intro and carousel lead into
+this document through the resident glass transition. Hash entries own
+scroll offsets in the current document, and former section routes issue 308
+redirects to those anchors. The scroll view stays mounted under the menu.
+
+A single content shader blends section palettes and adjusts flute shape,
+refraction and drift from the scroll position. HTML retains focus and reading
+semantics. Intersection-based reveals, native project disclosures and a
+scroll-linked timeline use CSS. The typed samples in portfolio-content.ts
+are separate from section palette configuration in site-sections.ts.
+
+
 ## 2026-11-20 — Shared menu waves behind liquid glass
 
 The menu draws one continuous procedural ribbon field across the screen.

@@ -195,7 +195,9 @@
         "2026-11-20: Docker 37 tests and production build passed. Browser verified soft crest and refraction during reveal at 1280x720 and 390x844, with no new shader errors.",
         "2026-11-20: Docker 37 tests and production build passed. Browser verified the lilac reveal and delayed wordmark fade at 1280x720, and vertical layout, drag and ArrowDown at 417x782. No captured shader errors.",
         "2026-11-20: Docker 37 tests and production build passed. Browser position samples at 417x782 and 1280x720 verified the idle delay and gradual one-card advance. Keyboard focus and reduced motion held the selected card in place.",
-        "2026-11-20: Docker 37 tests and production build passed. In-app browser verified continuous waves across glass boundaries, palette changes, desktop/mobile composition and PROJECTS navigation."
+        "2026-11-20: Docker 37 tests and production build passed. In-app browser verified continuous waves across glass boundaries, palette changes, desktop/mobile composition and PROJECTS navigation.",
+        "2026-11-23: Production build passed. In-app browser captured the ENTER portal using the carousel lens at 1280x720 and 390x844, reached the interactive carousel, and verified reduced-motion entry without captured console errors.",
+        "2026-11-23: The production build and 40 tests passed. In-app browser verified the accelerated ENTER compression, wider pull, 180 ms hold, faster wave and reduced-motion entry at desktop and mobile sizes without captured console warnings or errors."
       ],
       "notes": "Current aurora-card trial supersedes the wave-card look. Previous wave shader and photo assets are preserved inactive. Physical-device GPU/touch performance remains unverified."
     },
@@ -293,20 +295,13 @@
       "priority": 1,
       "area": "navigation",
       "title": "Immediate section activation with resident interactive flutes",
-      "user_visible_behavior": "Pressing a card immediately starts selected-colour flute assembly and requests navigation. Panels stay assembled as a dark interactive background; content fades in during dimming. К меню fades content out and retracts existing panels directly to reveal the warm menu. Departing card geometry stays fixed with a short light impulse. Return simultaneously fades content, restores full panel light and retracts over the visible ready menu. During return, menu input is immediately available and selecting a card starts a new outgoing transition; transition cursor stays default.",
+      "user_visible_behavior": "The centred card flashes, then staggered glass flutes cover the carousel and dim as the chosen chapter appears. The flutes become the continuous interactive content backdrop. К меню retracts the flutes and restores focus to the carousel.",
       "acceptance_criteria": [
-        "Four real routes remain accessible, including direct entry and native history.",
-        "Primary pointerdown or Enter/Space keydown starts transition immediately without waiting for expansion or release.",
-        "Cover with original staggered/braking flutes, then fade content in over the same 1.2s as fully assembled panels dim; no separate content-in phase.",
-        "Keep the same selected-colour panels behind transparent page content with pointer-flow refraction and slow drift.",
-        "К меню simultaneously fades content for 450ms, ramps panel light to maximum and retracts panels, continuing without geometry reset; reveal ready menu and focus.",
-        "Freeze motion/simulation and stop idle background rendering under reduced motion; pause hidden tabs.",
-        "Gate duplicate input and dispose resident rendering resources/context on return to menu.",
-        "Section content remains title/number/return shell until supplied.",
-        "Prevent inert-induced departure collapse and show a damped press impulse except under reduced motion.",
-        "Keep guard flutes ordered and fully covering corners after long background drift.",
-        "Use default transition cursor; menu hover, keyboard and card activation are available from return start and can supersede the reverse animation.",
-        "Combine the smooth home-screen silver fluid field beneath current glass panels, sampled through their refraction, with subdued section tint and readable content."
+        "Carousel cards target the four root-document fragments; legacy routes respond with permanent redirects.",
+        "The staggered glass cover hides repositioning before the selected chapter fades in during dimming.",
+        "Return preserves scroll position and reveals the resident carousel without replaying the intro.",
+        "Gate input during transition and restore focus at the destination.",
+        "Reuse the fluted background, pause hidden tabs, and respect reduced motion."
       ],
       "verification": [
         "Docker npm test/typecheck/build",
@@ -325,7 +320,8 @@
         "2026-11-11: coverMode panel coordinate now bends smoothly; analytic slope controls refraction normal, with subdued reflections/chromatic rim. Original12 panels/guard cells/timing retained. Baseline35 Docker tests/typecheck and build passed. Desktop PROJECTS visual inspection passed without errors/warnings. Screenshot: /private/tmp/labyla-wavy-section-panels.jpg.",
         "Wavy section panels: internal-browser PROJECTS -> menu -> EXPERIENCE passed; mobile390x844 reached resident background without overflow/errors. Reduced-motion captures identical; viewport/media reset. Docker validate-template/check-handoff and diff check passed. Screenshot: /private/tmp/labyla-wavy-section-mobile.jpg.",
         "2026-11-13: panel-material.ts reuses shared silver field at refracted flute coordinates, coverMode only. Existing clock uniform aliased; no extra passes/textures. Baseline35 Docker tests/typecheck and build passed. Desktop EXPERIENCE visual inspection passed without shader errors/warnings; RAF median6.9ms/p95 7.7ms. Screenshot: /private/tmp/labyla-fluid-fluted-section.jpg.",
-        "Combined-background integration: EXPERIENCE -> menu -> PROJECTS passed; mobile390x844 resident background had no overflow/errors. Reduced-motion frames identical. Viewport/media reset; Docker validate-template/check-handoff and diff check passed. Screenshot: /private/tmp/labyla-fluid-fluted-section-mobile.jpg."
+        "Combined-background integration: EXPERIENCE -> menu -> PROJECTS passed; mobile390x844 resident background had no overflow/errors. Reduced-motion frames identical. Viewport/media reset; Docker validate-template/check-handoff and diff check passed. Screenshot: /private/tmp/labyla-fluid-fluted-section-mobile.jpg.",
+        "2026-11-23: Internal browser passed original intro, all four menu targets, return, scroll-position restoration, native history and reduced-motion navigation. Legacy URLs returned HTTP 308."
       ],
       "notes": "Supersedes the earlier entry-uncover/dispose transition. Native history remains functional; on-page К меню performs the explicit content-fade/retract choreography. Actual section content pending."
     },
@@ -410,6 +406,29 @@
         "2026-11-11: restored crisp mask coverage in waiting state, keeping soft bevel/rim and fluid distortion; evaporation still softens normally. Baseline35 tests/typecheck and build passed. Browser desktop/mobile390x844 verified no overflow/errors, native keyboard input and improved readability. Screenshot: /private/tmp/labyla-crisp-water-enter.jpg."
       ],
       "notes": "Owner visual review pending. No commit, push or deployment; no new dependencies, images or render passes."
+    },
+    {
+      "id": "F-011",
+      "priority": 1,
+      "area": "portfolio",
+      "title": "Liquid Editorial continuous portfolio",
+      "user_visible_behavior": "Read four connected English-language chapters, expand sample projects inline, and follow a scroll-lit experience rail. One background interpolates the original theme colors while glass refraction responds to scrolling and pointer movement.",
+      "acceptance_criteria": [
+        "All chapters are in one scroll surface with sticky section anchors and menu access.",
+        "Typed sample profile, projects, experience, skills and contact data can be replaced without editing layout.",
+        "Project disclosures offer six detail fields with no fictional outbound links.",
+        "Palette and timeline are reversible during normal scrolling. Reduced motion retains content and navigation.",
+        "No horizontal overflow at 390, 768, 1280 and 1920 CSS pixels."
+      ],
+      "verification": [
+        "Docker npm test, npm run build and npm run typecheck",
+        "Internal-browser keyboard, history, responsive and reduced-motion checks"
+      ],
+      "status": "passing",
+      "evidence": [
+        "2026-11-23: Docker 40 tests and production build/typecheck passed. Production browser verified four disclosures, reversible timeline, history restoration and the four target widths without horizontal overflow or captured errors."
+      ],
+      "notes": "Demo dates and projects await verified content. Contact destinations are unset. Physical-device GPU and additional browser engines were not measured."
     }
   ]
 }

@@ -1,5 +1,5 @@
 // Flute profile adapted from shaders 4.0.6 (MIT; docs/SHADERS_LICENSE.txt).
-import { ShaderMaterial, type Texture, Vector2, Vector3 } from "three";
+import { ShaderMaterial, type Texture, Vector2, Vector3, Vector4 } from "three";
 import { menuGrainShader } from "./menu-grain";
 
 export function createPanelMaterial(flowTexture: Texture) {
@@ -7,6 +7,7 @@ export function createPanelMaterial(flowTexture: Texture) {
       interactive: { value: 0 },
       coverMode: { value: 0 },
       transitionTint: { value: new Vector3() },
+      contentFlow: { value: new Vector4() },
       resolution: { value: new Vector2(1, 1) },
       buildTime: { value: -1 },
       pointer: { value: new Vector2(-10, -10) },
@@ -25,6 +26,7 @@ export function createPanelMaterial(flowTexture: Texture) {
         uniform float buildTime, assemblyLight, time, driftTime, coverMode, interactive;
         uniform float wavesTime;
         uniform vec3 transitionTint;
+        uniform vec4 contentFlow;
         uniform sampler2D flowField;
         ${menuGrainShader}
         float liquid(vec2 uv) {
@@ -56,6 +58,9 @@ export function createPanelMaterial(flowTexture: Texture) {
             float cell = coverMode > 0.5 ? float(i) + 1.5 + fract(drift) : mod(float(i) + 1.5 + drift, 14.0);
             float centre = -extent - pitch + cell * pitch;
             float across = dot(local, normal) - centre;
+            float lateral = dot(local, tangent);
+            across += sin(lateral * 0.92 + contentFlow.x * 0.6 + float(i) * 0.38)
+              * pitch * contentFlow.y * 0.27 * (1.0 - contentFlow.z * 0.55);
             float aa = fwidth(across);
             float mask = 1.0 - smoothstep(pitch * 0.5 - aa, pitch * 0.5 + aa, abs(across));
             coverage = min(1.0, coverage + mask);
@@ -65,7 +70,7 @@ export function createPanelMaterial(flowTexture: Texture) {
             float bevel = pow(abs(profile), 5.0);
             // Rounded Prisma profile: softness 1 => exponent 3; refraction 4.
             float slope = profile * abs(profile) * abs(profile);
-            vec2 offset = -normal * slope * pitch * 0.5 * 4.0;
+            vec2 offset = -normal * slope * pitch * 0.5 * (4.0 + contentFlow.y * 1.1 - contentFlow.z * 2.2);
             vec2 refracted = local + offset;
             vec2 uv = refracted / size + 0.5;
             vec2 fringe = offset / size * 0.61 * 0.5;
@@ -77,19 +82,21 @@ export function createPanelMaterial(flowTexture: Texture) {
             float moving = 1.0 - smoothstep(0.75, 1.0, progress);
             float swirl = 0.5 + 0.5 * sin(dot(refracted, tangent) * 1.7 + time * 0.18
               + sin(dot(refracted, normal) * 1.7 - time * 0.12));
-            vec3 glass = vec3(0.004 + swirl * 0.004 + 0.008 * bevel + rim * 0.025);
+            vec3 glass = vec3(0.004 + swirl * 0.004 + 0.008 * bevel + rim * 0.025 * (1.0 - contentFlow.z * 0.62));
             if (coverMode > 0.5) {
               // The home-screen fluid field lies beneath the existing lenses:
               // sample refracted coordinates so every flute bends the same scene.
               vec3 tint = transitionTint / max(max(max(transitionTint.r, transitionTint.g), transitionTint.b), 0.001);
-              vec3 water = silverMenu(uv);
-              glass += water * mix(vec3(1.0), tint, 0.22) * (0.48 + bevel * 0.22);
+              vec3 water = silverMenu(uv + tangent * contentFlow.x * 0.035);
+              glass += water * mix(vec3(1.0), tint, 0.22) * (0.48 + bevel * 0.22) * (1.0 - contentFlow.z * 0.46);
             }
             glass += vec3(0.03, 0.038, 0.045) * moving * (0.2 + bevel);
             glass += cyan * flow * (0.4 + bevel * 0.45 + rim * 0.35);
             color = mix(color, glass, mask);
           }
-          gl_FragColor = vec4(color, mix(1.0, coverage, coverMode));
+          float readingLight = mix(0.66, 0.88, smoothstep(0.25, 0.90, vUv.x));
+          if (resolution.x < 640.0) readingLight = 0.67;
+          gl_FragColor = vec4(color * mix(1.0, readingLight, contentFlow.w), mix(1.0, coverage, coverMode));
         }`,
     });
 }

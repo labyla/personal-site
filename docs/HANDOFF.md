@@ -1,5 +1,86 @@
 # Session handoff
 
+## 2026-11-23 — Glass portal from ENTER into the carousel
+
+The portal shares fold, dispersion and menu sampling with the stationary
+carousel lens in `components/menu-lens.ts`. `components/glass-intro.tsx`
+applies that profile to the moving lilac rim in the existing pass and
+retains the delayed wordmark fade. Docker tests (40), TypeScript, production
+build and both harness checks passed. Internal browser
+verified desktop and mobile layouts and reduced-motion entry with no
+captured console errors. Screenshots are `/private/tmp/labyla-portal-desktop.jpg`
+and `/private/tmp/labyla-portal-mobile.jpg`. Physical-device GPU performance
+remains unmeasured. Next: replace approved portfolio samples as planned below.
+
+Portal timing update: compression accelerates over 480 ms across a wider
+area, holds for 180 ms and releases a faster wave. All 40 Docker tests and
+the production build passed. The internal browser verified desktop and
+mobile menus and reduced motion. The desktop frames are
+`/private/tmp/labyla-portal-wide-hold.jpg` and `/private/tmp/labyla-portal-quick-wave.jpg`.
+
+Compression diffusion update: `radialLensSample` now also samples the
+outgoing backdrop during the pressure phase. Desktop and mobile production
+checks passed, including reduced motion. Peak-pressure proof is
+`/private/tmp/labyla-portal-diffusion.jpg`.
+
+Full-viewport diffusion and menu focus update verified in the production
+build at desktop and mobile sizes, including reduced motion. The menu lens
+uses the existing mipmaps and wordmark fade clock. Screenshots are
+`/private/tmp/labyla-portal-edge-compression.jpg` and `/private/tmp/labyla-portal-menu-focus.jpg`.
+
+The portal now uses slightly stronger menu blur and a 240 ms wordmark glow
+before the fade. Its tint comes from `wave-background.ts`. Desktop, mobile
+and reduced motion were verified in production. Screenshot:
+`/private/tmp/labyla-portal-turquoise-glow.jpg`.
+
+Latest refinement: use denser water sampling in portrait views and optional
+half-float storage. Use a two-pass Gaussian during menu reveal, released
+with the neutral wordmark. Production preview verified desktop, mobile and
+reduced motion. Updated frames are `/private/tmp/labyla-intro-smooth-mobile.jpg`
+and `/private/tmp/labyla-menu-smooth-mobile.jpg`.
+
+The blurred menu is now dimmed by up to 14% during the portal reveal. The
+shader restores full brightness with the wordmark fade. Production preview
+verified desktop and mobile. Desktop proof: `/private/tmp/labyla-portal-dim-menu.jpg`.
+
+Carousel titles use their native orientation before the folded glass lens,
+so the outer distortion affects both glass and text. Titles fade with
+distance from centre and stay dim during menu blur. Desktop and mobile
+frames are `/private/tmp/labyla-refracted-title-desktop.jpg` and
+`/private/tmp/labyla-refracted-title-mobile.jpg`.
+
+## 2026-11-23 — Implement the continuous Liquid Editorial portfolio
+
+Implemented the four populated chapters, compact anchor navigation, the
+existing intro and menu cover/return, reversible scroll-driven glass and
+timeline, and keyboard-operable project details. Sample content and empty
+contact destinations are explicitly labelled. Former routes redirect to
+their hash on the root document.
+
+Docker baseline 37 tests/typecheck passed. Final Docker 40 tests, production
+build and typecheck passed. Production browser verified the original intro,
+all four carousel targets, keyboard project disclosures, fragment reload,
+Back/Forward and preservation of the 1640.48 px reading offset through menu
+and Back. Also checked reduced-motion navigation, timeline reversal, and
+390/768/1280/1920 CSS px without horizontal overflow or captured errors.
+All four legacy URLs returned HTTP 308 with the intended fragment.
+Physical-device GPU performance and Safari/Firefox were not measured.
+Screenshots: /private/tmp/labyla-editorial-desktop.jpg and
+/private/tmp/labyla-editorial-mobile.jpg. Next: replace approved sample data
+and configure contact links in components/portfolio-content.ts.
+
+
+## 2026-11-22 — Design review capture pack
+
+Captured 32 frames from a Docker production preview of commit 6ab2c4c in
+the internal browser. Coverage includes intro pulses, ENTER and its hover
+state, the lilac menu reveal and wordmark fade, all menu palettes, a carousel
+step, section opening and return, and all four routes on desktop and mobile.
+The mobile series also shows the vertical intro and carousel. No errors or
+warnings were captured. Production build and ZIP integrity check passed.
+Review pack: /private/tmp/labyla-site-review.zip. No application edits.
+
+
 ## 2026-11-20 — Shared ribbon background and liquid glass cards
 
 The menu shades the page and the card interiors with one screen-space ribbon

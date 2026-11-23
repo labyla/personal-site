@@ -1,5 +1,39 @@
 # Architecture
 
+## 2026-11-23 — Glass portal from intro to menu
+
+The lilac reveal advances the carousel's folded lens along the radial wave
+normal. Both lenses use the same fold, channel separation and mipmapped
+sampling of the menu render target. Behind the moving edge, the image
+settles into the carousel's stationary edge lens. The intro background
+refracts ahead of the reveal, and the wordmark fades after the wave clears.
+The outgoing background and wordmark share an inward UV warp with a broader
+radial falloff. The pull accelerates cubically over 480 ms and holds for
+180 ms. A brief central flare launches the portal at 1.65 times the base
+speed of the intro pulses.
+During compression, the outgoing backdrop uses the portal rim's folded
+sampling and chromatic split across the viewport, with a broader footprint
+near the centre. The wordmark feathers during the pull and returns to
+focus at release. During the reveal, two half-resolution Gaussian passes
+soften the menu behind it. The blur radius, blend and slight dimming recede
+with the wordmark opacity. The water render target uses full CSS resolution in narrow
+views when the pixel budget permits and half-float storage when supported.
+
+## 2026-11-23 — Liquid Editorial portfolio
+
+The root document contains one scrollable portfolio with About, Projects,
+Experience and Contact chapters. The original intro and carousel lead into
+this document through the resident glass transition. Hash entries own
+scroll offsets in the current document, and former section routes issue 308
+redirects to those anchors. The scroll view stays mounted under the menu.
+
+A single content shader blends section palettes and adjusts flute shape,
+refraction and drift from the scroll position. HTML retains focus and reading
+semantics. Intersection-based reveals, native project disclosures and a
+scroll-linked timeline use CSS. The typed samples in portfolio-content.ts
+are separate from section palette configuration in site-sections.ts.
+
+
 ## 2026-11-20 — Shared menu waves behind liquid glass
 
 The menu draws one continuous procedural ribbon field across the screen.

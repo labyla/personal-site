@@ -1,5 +1,34 @@
 # Decision log
 
+## 2026-11-23 — Use the carousel lens for the ENTER portal
+
+The expanding ENTER reveal uses the carousel edge lens's optical profile,
+with distortion along the wave normal and the existing lilac crest. The
+same WebGL pass shows the ready carousel as the portal opens.
+The portal accelerates inward compression across a wider area, holds at
+its peak and releases as a single centre flash and faster outward wave.
+The reduced-motion path opens the menu immediately.
+During the inward pull, the same lens scatters the backdrop to the edges.
+The wordmark returns to focus at release and the revealed menu sharpens as
+the wordmark fades.
+The wordmark fades with its neutral outline. The menu reveal uses a Gaussian
+filter instead of coarse mip levels for its overall focus blur.
+
+## 2026-11-23 — Liquid Editorial portfolio
+
+The root document contains one scrollable portfolio with About, Projects,
+Experience and Contact chapters. The original intro and carousel lead into
+this document through the resident glass transition. Hash entries own
+scroll offsets in the current document, and former section routes issue 308
+redirects to those anchors. The scroll view stays mounted under the menu.
+
+A single content shader blends section palettes and adjusts flute shape,
+refraction and drift from the scroll position. HTML retains focus and reading
+semantics. Intersection-based reveals, native project disclosures and a
+scroll-linked timeline use CSS. The typed samples in portfolio-content.ts
+are separate from section palette configuration in site-sections.ts.
+
+
 ## 2026-11-01 — Restart the personal site from a clean harness
 
 The owner requested rebuilding the personal site from scratch, recreating `codex/site-rebuild` without its previous contents or commit ancestry, and using `https://github.com/labyla/get-that-quick` as the harness. Import source commit `ab1d83ab72e1da97499f9a5bfcc2f8efa4a99c1b` without its Git history. Keep other branches unchanged. No application implementation is part of this step.

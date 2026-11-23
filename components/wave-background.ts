@@ -24,7 +24,7 @@ export const introWaveShader = `
   }
 `;
 
-// Smooth silver field shared by intro, ENTER and menu at half CSS resolution.
+// Smooth silver field shared by intro, ENTER and menu.
 export function createWaveBackgroundMaterial(uniforms: {
   resolution: { value: Vector2 };
   viewSize: { value: Vector2 };

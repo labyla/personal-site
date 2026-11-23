@@ -1,3 +1,6 @@
+import { Portfolio } from "../components/portfolio";
+import { SiteExperience } from "../components/site-experience";
+
 export default function Home() {
-  return null;
+  return <SiteExperience><Portfolio /></SiteExperience>;
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
-import { SiteExperience } from "../components/site-experience";
 
 export const metadata: Metadata = {
   title: "labyla",
@@ -11,7 +10,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ru">
-      <body><SiteExperience>{children}</SiteExperience></body>
+      <body>{children}</body>
     </html>
   );
 }

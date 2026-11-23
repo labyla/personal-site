@@ -1,9 +1,6 @@
 import { ASSEMBLY_SECONDS } from "./loading-timeline.ts";
 
 export type NavigationPhase = "cover" | "covered" | "dim" | "background" | "fade-out" | "return-covered" | "uncover";
-export function isMenuReturn(phase?: NavigationPhase) {
-  return phase === "fade-out" || phase === "return-covered" || phase === "uncover";
-}
 export function navigationFrame(phase: NavigationPhase, seconds: number, reduced = false) {
   const duration = phase === "cover" || phase === "uncover" ? ASSEMBLY_SECONDS
     : phase === "dim" ? 1.2 : phase === "fade-out" ? 0.45 : Infinity;

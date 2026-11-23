@@ -50,7 +50,7 @@ export const wavePanelShader = `
     return vec2(dot(back, vec2(0.22, 0.55)) + dot(front, vec2(0.29, 0.65)), front.y);
   }
 
-  vec3 panelTitle(vec3 color, vec2 p, int i, vec3 tint, float front) {
+  vec3 panelTitle(vec3 color, vec2 p, int i, vec3 tint, float front, float focus) {
     vec4 panel = panelRects[i];
     vec2 uv = (p - panel.xy) / (panel.zw * 2.0);
     float hover = panelHover[i];
@@ -66,14 +66,14 @@ export const wavePanelShader = `
     float ink = 0.0;
     if (pixel.x > 1.0 && pixel.x < 1023.0 && pixel.y > 1.0 && pixel.y < 127.0)
       ink = texture2D(panelTitles, vec2(pixel.x / 1024.0, (3.0 - float(i)) * 0.25 + pixel.y / 512.0)).r;
-    // Follow the actual moving card, so dragging and snapping fade the title together.
-    float distanceFromCentre = stacked ? abs(panel.y - resolution.y * 0.5) / (panel.w * 2.0)
+    // Keep the focus near the centre, including when two cards pass it in a swipe.
+    float offset = stacked ? abs(panel.y - resolution.y * 0.5) / (panel.w * 2.0)
       : abs(panel.x - resolution.x * 0.5) / (panel.z * 2.0);
-    float centre = 1.0 - smoothstep(0.0, 0.9, distanceFromCentre);
-    ink *= mix(0.08, 1.0, centre);
+    float centre = 1.0 - smoothstep(0.05, 0.78, offset);
+    ink *= mix(0.08, 1.0, centre * centre * focus);
     vec3 lettering = mix(vec3(0.93, 0.94, 0.96), tint, clamp(front * 0.7, 0.0, 0.28));
     lettering *= 0.78 + 0.22 * smoothstep(-0.45, 0.45, uv.y);
-    color = mix(color, lettering, ink * titleVisibility);
+    color = mix(color, lettering, ink);
     return color * (1.0 - front * ink * 0.32);
   }
 `;
