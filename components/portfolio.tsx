@@ -6,12 +6,17 @@ function Chapter({ index, heading, lead, children }: { index: number; heading: s
   const section = SITE_SECTIONS[index];
   return <section className={`chapter chapter--${section.slug}`} id={section.slug} aria-labelledby={`${section.slug}-title`}
     style={{ "--chapter-color": section.color } as CSSProperties}>
-    <header className="chapter-heading">
-      <div className="chapter-index"><span>0{index + 1}</span> {section.title}</div>
-      <h2 tabIndex={-1} id={`${section.slug}-title`} data-reveal>{heading}</h2>
-      <p className="chapter-lead" data-reveal>{lead}</p>
+    <header className="chapter-banner" data-wave-banner>
+      <h2 tabIndex={-1} id={`${section.slug}-title`}>{section.title}</h2>
     </header>
-    {children}
+    <div className="chapter-content">
+      <div className="chapter-heading">
+        <div className="chapter-index"><span>0{index + 1}</span></div>
+        <h3 data-reveal>{heading}</h3>
+        <p className="chapter-lead" data-reveal>{lead}</p>
+      </div>
+      {children}
+    </div>
   </section>;
 }
 

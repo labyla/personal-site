@@ -1,5 +1,49 @@
 # Session handoff
 
+## 2026-11-23 — Wave banners and title-first chapter entry
+
+The chapter banner material and carousel share `menuRibbonShader`; the
+content renderer draws visible banners in their scroll viewports. The entry
+timeline is `dismiss → title → assemble → background`. Browser verification
+covered the phases, all four banners, anchors, Back/Forward, and reduced
+motion. Final Docker tests (40) and production build passed. Desktop phase
+frames are `/private/tmp/labyla-chapter-entry-title.jpg` and
+`/private/tmp/labyla-chapter-entry-glass.jpg`. Mobile reference is
+`/private/tmp/labyla-chapter-contact-mobile.jpg`.
+
+The banner now renders only the three full-width crests, all over the
+title, with transparent gaps for the interactive glass. Desktop pointer
+and mobile verification frames are `/private/tmp/labyla-chapter-three-waves-wide.jpg`
+and `/private/tmp/labyla-chapter-three-waves-mobile.jpg`.
+
+Entry and reading now share the viewport centre and wave scale. The
+banner's backdrop blur uses the same Gaussian kernel as the menu and leaves
+the title and crests sharp. Verified on desktop and mobile. Proof:
+`/private/tmp/labyla-chapter-centered-blur.jpg`.
+
+The chapter banners again use the full carousel ribbon profile. The blur
+mask follows the ribbon bands and feathers into the surrounding glass.
+Verified desktop, mobile and scroll boundary. Desktop reference:
+`/private/tmp/labyla-chapter-soft-ribbons.jpg`.
+
+Ribbons use the same light in the menu and chapter. The title reveal changes
+the lettering opacity only. Desktop transition frames include
+`/private/tmp/labyla-chapter-steady-light-dismiss.jpg` and
+`/private/tmp/labyla-chapter-steady-light-title.jpg`.
+
+The chapter backdrop bends and reflects light along the header ribbons.
+The footer links and browser history handle navigation while the top bar
+and return button are absent. Production desktop reference:
+`/private/tmp/labyla-chapter-wave-refraction.jpg`.
+
+Stronger wave response uses a viewport-bounded displacement, ridge light,
+and a local reduction in blur at the crest. Desktop and mobile production
+checks passed. Updated frame: `/private/tmp/labyla-chapter-strong-refraction.jpg`.
+
+The glass now lights up in a broad band below the moving ribbon crests.
+Verified in desktop and mobile production previews. Reference:
+`/private/tmp/labyla-chapter-wave-illumination.jpg`.
+
 ## 2026-11-23 — Glass portal from ENTER into the carousel
 
 The portal shares fold, dispersion and menu sampling with the stationary

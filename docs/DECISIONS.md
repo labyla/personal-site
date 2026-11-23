@@ -1,5 +1,17 @@
 # Decision log
 
+## 2026-11-23 — Reuse carousel waves in chapter banners
+
+Use the carousel ribbon code and palette in the four section banners. All
+three ribbon fields cross above the title and reach the viewport edges. The
+transition from a card preserves the live waves, reveals the chapter title
+and then assembles the background flutes.
+Keep the title and wave origin centred during entry and blur only the
+glass in a feathered region around the ribbons.
+Let the ribbons refract the blurred glass and cast local reflections.
+Remove the sticky navigation and on-page carousel return button while the
+next navigation treatment is pending.
+
 ## 2026-11-23 — Use the carousel lens for the ENTER portal
 
 The expanding ENTER reveal uses the carousel edge lens's optical profile,

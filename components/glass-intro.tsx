@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import {
   CanvasTexture,
   type Texture,
@@ -30,6 +30,8 @@ import { introSurfaceShader } from "./intro-surface";
 import { menuGrainShader } from "./menu-grain";
 import { renderResolution } from "./render-resolution";
 import { encodeGlyphDistance } from "./glyph-distance";
+import { MENU_DISMISS_SECONDS } from "./navigation-timeline";
+import { gaussianBlurShader } from "./screen-blur";
 
 import { PANEL_COUNT, entryVaporProgress, ASSEMBLY_SECONDS, transitionLight, stepEnterHover, entryRevealProgress, INTRO_SECONDS, INTRO_WAVE_SPEED, INTRO_WAVE_TAIL, introDuration, introScrollProgress, stepIntroScroll } from "./loading-timeline";
 
@@ -47,9 +49,10 @@ const PANEL_TITLES = SITE_SECTIONS.map(section => section.title);
 
 export type ExperienceStage = "intro" | "assembling" | "entering" | "waiting" | "melting" | "ready";
 
-export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro = false }: {
+export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro = false, waveClock }: {
   onStageChange: (stage: ExperienceStage) => void;
   onNavigate: (index: number) => void; active?: boolean; skipIntro?: boolean;
+  waveClock: RefObject<number>;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -323,6 +326,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       panelTitles: { value: titleTexture },
       titleAspect: { value: titleAspect },
       menuPosition: { value: 0 },
+      menuChrome: { value: 1 },
       wavesTime: { value: 0 },
       introTime: { value: 0 },
       cardPointer: { value: new Vector2(-10000, -10000) },
@@ -337,7 +341,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `
         uniform sampler2D wordmark, enterWordmark, surface, panels, panelTitles, backdrop, menuTexture;
-        uniform float titleAspect[4], wavesTime, introTime, menuPosition;
+        uniform float titleAspect[4], wavesTime, introTime, menuPosition, menuChrome;
         uniform vec2 cardPointer;
         uniform float accordionReady, menuWaveTime, wordmarkOpacity;
         uniform sampler2D blurredMenuTexture;
@@ -578,14 +582,14 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
             float d = roundBox(local, panel.zw, radius);
             if (d < 1.0) {
               glassPanel = i;
-              coverage = 1.0 - smoothstep(-1.0, 1.0, d);
+              coverage = (1.0 - smoothstep(-1.0, 1.0, d)) * menuChrome;
               bevel = 1.0 - smoothstep(0.0, min(38.0, min(panel.z, panel.w) * 0.3), -d);
               vec2 q = abs(local) - panel.zw + radius;
               vec2 corner = max(q, 0.0);
               vec2 normal = length(corner) > 0.0001 ? sign(local) * normalize(corner)
                 : (q.x > q.y ? vec2(sign(local.x), 0.0) : vec2(0.0, sign(local.y)));
               // Return to the undistorted field at the outer silhouette.
-              samplePoint += normal * bevel * (1.0 - bevel) * 56.0;
+              samplePoint += normal * bevel * (1.0 - bevel) * 56.0 * menuChrome;
               rimLight = bevel * bevel * (0.35 + 0.65 * max(dot(normal, vec2(-0.54, 0.84)), 0.0));
               break;
             }
@@ -593,15 +597,14 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
 
           vec2 wave = menuWaves(samplePoint, from, to, blend);
           vec3 color = vec3(0.008, 0.007, 0.014) + tint * 0.015;
-          float strength = mix(0.38, 0.70 + panelHover[glassPanel] * 0.29, coverage);
-          color += tint * wave.x * strength;
+          color += tint * wave.x;
           if (coverage > 0.0) {
             vec3 glassTint = mix(tint, panelLightTint(glassPanel), 0.22);
             color += coverage * glassTint * (0.012 + rimLight * 0.23
-              + pressPulse[glassPanel] * (0.16 + wave.x * 0.4));
+              + pressPulse[glassPanel] * 0.16);
             color = mix(color, panelTitle(color, p, glassPanel, glassTint, wave.y, 1.0 - wordmarkOpacity), coverage);
           }
-          return color + panelGlow(p, tint);
+          return color + panelGlow(p, tint) * menuChrome;
         }
 
         void main() {
@@ -610,7 +613,9 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
             return;
           }
           if (wordmarkOpacity <= 0.0) {
-            gl_FragColor = vec4(lensColor(vUv, 0.0), 1.0);
+            vec3 menu = menuChrome > 0.0 ? lensColor(vUv, 0.0) : readyMenu(vUv);
+            if (menuChrome > 0.0 && menuChrome < 1.0) menu = mix(readyMenu(vUv), menu, menuChrome);
+            gl_FragColor = vec4(menu, 1.0);
             return;
           }
           vec2 contourStep = 0.75 / resolution;
@@ -715,13 +720,9 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         varying vec2 vUv;
         uniform sampler2D source;
         uniform vec2 stepUv;
+        ${gaussianBlurShader}
         void main() {
-          vec2 inner = stepUv * 1.384615;
-          vec2 outer = stepUv * 3.230769;
-          vec3 color = texture2D(source, vUv).rgb * 0.227027;
-          color += (texture2D(source, vUv + inner).rgb + texture2D(source, vUv - inner).rgb) * 0.316216;
-          color += (texture2D(source, vUv + outer).rgb + texture2D(source, vUv - outer).rgb) * 0.070270;
-          gl_FragColor = vec4(color, 1.0);
+          gl_FragColor = vec4(gaussianBlur(source, vUv, stepUv).rgb, 1.0);
         }`,
     });
     blurScene.add(new Mesh(geometry, blurMaterial));
@@ -748,7 +749,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         renderer.render(panelScene, camera);
         renderer.setRenderTarget(null);
       }
-      if (stage === "ready" || stage === "melting") {
+      if (stage === "melting" || (stage === "ready" && uniforms.menuChrome.value > 0)) {
         uniforms.accordionReady.value = 1;
         // Never bind a render target as a sampler while drawing into it.
         uniforms.menuTexture.value = backdropTarget.texture;
@@ -978,6 +979,12 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       pointerInside = true;
     };
     const leave = () => { pointerInside = false; pointerTarget.set(-10000, -10000); };
+    const moveDuringDismissal = (event: PointerEvent) => {
+      if (departing && activeRef.current && event.pointerType !== "touch") {
+        pointerTarget.set(event.clientX, height - event.clientY);
+      }
+    };
+    window.addEventListener("pointermove", moveDuringDismissal, { passive: true });
     {
       host.addEventListener("pointerenter", move);
       host.addEventListener("pointermove", move);
@@ -1004,6 +1011,8 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       }
       const dt = previousFrame === undefined ? 0 : (now - previousFrame) / 1000;
       previousFrame = now;
+      const dismissal = departing ? Math.min(1, Math.max(0, (now - pressStart) / (MENU_DISMISS_SECONDS * 1000))) : 0;
+      uniforms.menuChrome.value = 1 - dismissal * dismissal * (3 - 2 * dismissal);
       if (start === undefined) {
         start = now;
         buildStart = now;
@@ -1126,6 +1135,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       }
       uniforms.introTime.value = stage === "intro" ? elapsed : -1;
       if (panelMotion) uniforms.wavesTime.value += Math.min(dt, 0.1);
+      waveClock.current = uniforms.wavesTime.value;
       uniforms.cardPointer.value.lerp(pointerTarget, panelMotion ? 1 - Math.exp(-Math.min(dt, 0.1) * 8) : 1);
       const noticeTime = attentionStart === undefined ? -1 : (now - attentionStart) / 1400;
       uniforms.entryAttention.value = panelMotion && stage === "waiting" && noticeTime >= 0 && noticeTime < 1
@@ -1176,6 +1186,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       host.removeEventListener("pointerenter", move);
       host.removeEventListener("pointermove", move);
       host.removeEventListener("pointerleave", leave);
+      window.removeEventListener("pointermove", moveDuringDismissal);
       renderer.setAnimationLoop(null);
       geometry.dispose();
       material.dispose();

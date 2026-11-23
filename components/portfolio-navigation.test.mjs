@@ -8,10 +8,11 @@ test("the four public fragments resolve to the original carousel order", () => {
   assert.equal(sectionFromHash("#missing"), -1);
 });
 
-test("anchor destinations clear the sticky navigation and clamp to the scroll range", () => {
-  assert.equal(sectionScrollTarget(920, 70, 3000), 834);
-  assert.equal(sectionScrollTarget(24, 70, 3000), 0);
-  assert.equal(sectionScrollTarget(4200, 70, 3000), 3000);
+test("full-viewport chapter banners align to the viewport origin", () => {
+  assert.equal(sectionScrollTarget(920, 3000), 920);
+  assert.equal(sectionScrollTarget(70, 3000), 70);
+  assert.equal(sectionScrollTarget(-24, 3000), 0);
+  assert.equal(sectionScrollTarget(4200, 3000), 3000);
 });
 
 test("one scroll coordinate gives a continuous reversible palette across the chapters", () => {
@@ -28,10 +29,10 @@ test("one scroll coordinate gives a continuous reversible palette across the cha
   assert.equal(frames.at(-1).separation, 0);
 });
 
-test("the section stays hidden under the cover and the menu reappears during return", () => {
-  assert.deepEqual(portfolioVisibility(1, "cover", true), { contentVisible: false, menuVisible: true });
-  assert.deepEqual(portfolioVisibility(1, "dim", true), { contentVisible: true, menuVisible: false });
-  assert.deepEqual(portfolioVisibility(-1, "fade-out", true), { contentVisible: true, menuVisible: true });
-  assert.deepEqual(portfolioVisibility(-1, "uncover", true), { contentVisible: false, menuVisible: true });
+test("the section stays hidden during dismissal and the root history entry shows the carousel", () => {
+  assert.deepEqual(portfolioVisibility(1, "dismiss", true), { contentVisible: false, menuVisible: true });
+  assert.deepEqual(portfolioVisibility(1, "title", true), { contentVisible: true, menuVisible: false });
+  assert.deepEqual(portfolioVisibility(1, "assemble", true), { contentVisible: true, menuVisible: false });
+  assert.deepEqual(portfolioVisibility(-1, "background", true), { contentVisible: false, menuVisible: true });
   assert.deepEqual(portfolioVisibility(1, "background", false), { contentVisible: true, menuVisible: false });
 });

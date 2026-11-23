@@ -414,7 +414,7 @@
       "title": "Liquid Editorial continuous portfolio",
       "user_visible_behavior": "Read four connected English-language chapters, expand sample projects inline, and follow a scroll-lit experience rail. One background interpolates the original theme colors while glass refraction responds to scrolling and pointer movement.",
       "acceptance_criteria": [
-        "All chapters are in one scroll surface with sticky section anchors and menu access.",
+        "All chapters are in one scroll surface with footer anchors and browser history.",
         "Typed sample profile, projects, experience, skills and contact data can be replaced without editing layout.",
         "Project disclosures offer six detail fields with no fictional outbound links.",
         "Palette and timeline are reversible during normal scrolling. Reduced motion retains content and navigation.",
@@ -426,7 +426,9 @@
       ],
       "status": "passing",
       "evidence": [
-        "2026-11-23: Docker 40 tests and production build/typecheck passed. Production browser verified four disclosures, reversible timeline, history restoration and the four target widths without horizontal overflow or captured errors."
+        "2026-11-23: Docker 40 tests and production build/typecheck passed. Production browser verified four disclosures, reversible timeline, history restoration and the four target widths without horizontal overflow or captured errors.",
+        "2026-11-23: Docker 40 tests and production build passed. Browser verified the four menu-derived chapter banners, title-before-glass entry, hash navigation, Back/Forward, and reduced-motion entry.",
+        "2026-11-23: Production browser verified ribbon-driven glass, the removal of the top navigation, footer anchors, and Back/Forward with the carousel. Docker tests and production build passed."
       ],
       "notes": "Demo dates and projects await verified content. Contact destinations are unset. Physical-device GPU and additional browser engines were not measured."
     }

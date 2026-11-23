@@ -1,9 +1,11 @@
 export const ribbonShader = `
-  vec2 ribbon(vec2 uv, float phase, float time, float reaction) {
+  float ribbonBand(vec2 uv, float phase, float time, float reaction) {
     float curve = sin(uv.x * 3.7 + phase + time * 0.19) * 0.19
       + sin(uv.x * 6.2 - time * 0.13 + phase) * 0.065;
     float width = 0.07 + 0.13 * (0.5 + 0.5 * sin(uv.x * 4.1 + phase - time * 0.16));
-    float band = (uv.y - curve - reaction) / width;
+    return (uv.y - curve - reaction) / width;
+  }
+  vec2 ribbon(float band) {
     float lineCoord = band * 16.0;
     float lineDistance = abs(fract(lineCoord + 0.5) - 0.5);
     float aa = max(fwidth(lineCoord), 0.025);
@@ -16,8 +18,8 @@ export const ribbonShader = `
   }
 `;
 
-// Analytic ribbons: dozens of lines per sheet without a per-line loop or blur pass.
-export const wavePanelShader = `
+// Analytic ribbons shared by the carousel and chapter banners.
+export const menuRibbonShader = `
   vec3 panelTint(int i) {
     if (i == 0) return vec3(0.58431, 0.47843, 0.58431);
     if (i == 1) return vec3(0.09020, 0.10980, 0.23922);
@@ -35,19 +37,38 @@ export const wavePanelShader = `
     float turn = mod(float(to) * rate - phase + 3.141593, 6.283185) - 3.141593;
     return phase + blend * turn;
   }
+  float menuRibbonReaction(vec2 uv, vec2 pointerDelta, float time) {
+    return exp(-dot(pointerDelta, pointerDelta) * 14.0) * sin(uv.x * 5.0 + time * 0.7) * 0.035;
+  }
+  vec3 menuRibbonBands(vec2 uv, int from, int to, float blend, float time, float reaction) {
+    float phase = menuWavePhase(from, to, blend, 1.0);
+    return vec3(ribbonBand(uv + vec2(0.0, 0.24), menuWavePhase(from, to, blend, 1.3), time, reaction),
+      ribbonBand(uv + vec2(0.18, -0.29), 2.4 + phase, time, reaction),
+      ribbonBand(vec2(-uv.x, uv.y) + vec2(0.0, -0.03), 4.7 + phase, time, reaction));
+  }
+  void menuRibbonLayers(vec2 uv, int from, int to, float blend, float time, float reaction,
+      out vec2 back, out vec2 front) {
+    vec3 bands = menuRibbonBands(uv, from, to, blend, time, reaction);
+    back = ribbon(bands.x) + ribbon(bands.y);
+    front = ribbon(bands.z);
+  }
+  float menuRibbonLight(vec2 back, vec2 front) {
+    return clamp((dot(back, vec2(0.22, 0.55)) + dot(front, vec2(0.29, 0.65))) * 0.70, 0.0, 0.88);
+  }
+`;
+
+export const wavePanelShader = `
+  ${menuRibbonShader}
   // Ribbons are anchored in screen space. Both the glass and the open background
   // sample this field, using the central card's dimensions as the wave scale.
   vec2 menuWaves(vec2 p, int from, int to, float blend) {
     vec2 scale = panelRects[0].zw * 2.0;
     vec2 uv = (p - resolution * 0.5) / scale;
     vec2 delta = (p - cardPointer) / scale;
-    float proximity = exp(-dot(delta, delta) * 14.0) * panelMotion;
-    float reaction = proximity * sin(uv.x * 5.0 + wavesTime * 0.7) * 0.035;
-    float phase = menuWavePhase(from, to, blend, 1.0);
-    vec2 back = ribbon(uv + vec2(0.0, 0.24), menuWavePhase(from, to, blend, 1.3), wavesTime, reaction)
-      + ribbon(uv + vec2(0.18, -0.29), 2.4 + phase, wavesTime, reaction);
-    vec2 front = ribbon(vec2(-uv.x, uv.y) + vec2(0.0, -0.03), 4.7 + phase, wavesTime, reaction);
-    return vec2(dot(back, vec2(0.22, 0.55)) + dot(front, vec2(0.29, 0.65)), front.y);
+    float reaction = menuRibbonReaction(uv, delta, wavesTime) * panelMotion;
+    vec2 back, front;
+    menuRibbonLayers(uv, from, to, blend, wavesTime, reaction, back, front);
+    return vec2(menuRibbonLight(back, front), front.y);
   }
 
   vec3 panelTitle(vec3 color, vec2 p, int i, vec3 tint, float front, float focus) {

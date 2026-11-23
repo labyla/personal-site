@@ -19,8 +19,8 @@ export function SiteExperience({ children }: { children: ReactNode }) {
   const [transition, setTransition] = useState<Transition | null>(null);
   const [activeSection, setActiveSection] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const navigationRef = useRef<HTMLElement>(null);
   const flow = useRef(portfolioFlow(0, 1, []));
+  const menuWaveClock = useRef(0);
   const entry = useRef<Location | null>(null);
   const positions = useRef(new Map<string, number>());
   const pendingScroll = useRef<{ index: number; top?: number; smooth?: boolean } | null>(null);
@@ -43,7 +43,7 @@ export function SiteExperience({ children }: { children: ReactNode }) {
   function pushLocation(section: number) {
     savePosition();
     const key = `portfolio-${++keyCounter.current}`;
-    const hash = section < 0 ? "" : `#${SITE_SECTIONS[section].slug}`;
+    const hash = `#${SITE_SECTIONS[section].slug}`;
     history.pushState({ portfolioKey: key }, "", `${window.location.pathname}${window.location.search}${hash}`);
     updateLocation(section, key);
   }
@@ -148,7 +148,7 @@ export function SiteExperience({ children }: { children: ReactNode }) {
   const menuInteractive = menuVisible && stage === "ready" && !transition;
 
   useLayoutEffect(() => {
-    if (!contentVisible || phase === "fade-out") return;
+    if (!contentVisible) return;
     const scroll = scrollRef.current!;
     const reveal = new IntersectionObserver(records => {
       for (const record of records) if (record.isIntersecting) {
@@ -160,7 +160,7 @@ export function SiteExperience({ children }: { children: ReactNode }) {
     scroll.querySelectorAll("[data-reveal]").forEach(node => reveal.observe(node));
 
     return () => reveal.disconnect();
-  }, [contentVisible, phase === "fade-out"]);
+  }, [contentVisible]);
 
   useLayoutEffect(() => {
     const target = pendingScroll.current;
@@ -170,7 +170,7 @@ export function SiteExperience({ children }: { children: ReactNode }) {
       const anchor = getChapter(target.index)!;
       const top = anchor.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
       const max = scroll.scrollHeight - scroll.clientHeight;
-      const to = target.top ?? sectionScrollTarget(top, navigationRef.current?.offsetHeight ?? 0, max);
+      const to = target.top ?? sectionScrollTarget(top, max);
       if (!target.smooth || reduceMotion()) scroll.scrollTo({ top: to, behavior: "instant" });
       else scroll.scrollTo({ top: to, behavior: "smooth" });
     }
@@ -188,23 +188,12 @@ export function SiteExperience({ children }: { children: ReactNode }) {
 
   const openSection = useCallback((index: number) => {
     if (!menuInteractive) return;
-    const smooth = positions.current.size > 0;
     lastSection.current = index;
-    pendingScroll.current = { index, smooth };
+    pendingScroll.current = { index };
     pendingFocus.current = index;
     pushLocation(index);
-    setTransition({ index, phase: "cover" });
+    if (!reduceMotion()) setTransition({ index, phase: "dismiss" });
   }, [menuInteractive]);
-
-  const returnToMenu = () => {
-    if (!contentVisible || transition) return;
-    lastSection.current = activeSection;
-    setSkipIntro(true);
-    mountMenu(true);
-    pushLocation(-1);
-    setTransition({ index: activeSection, phase: "fade-out" });
-    pendingFocus.current = "menu";
-  };
 
   const handleAnchor = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -220,31 +209,21 @@ export function SiteExperience({ children }: { children: ReactNode }) {
 
   const completePhase = () => {
     if (!transition) return;
-    if (phase === "cover") setTransition({ ...transition, phase: "dim" });
-    else if (phase === "fade-out") setTransition({ ...transition, phase: "uncover" });
+    if (phase === "dismiss") setTransition({ ...transition, phase: "title" });
+    else if (phase === "title") setTransition({ ...transition, phase: "assemble" });
     else setTransition(null);
   };
 
   return <div className="site-experience" data-view={menuVisible ? "menu" : "section"} data-transition={phase}
     aria-busy={!!transition || (menuVisible && stage !== "ready" && stage !== "waiting")}>
     {menuMounted && <div inert={(!!transition && !menuInteractive) || !menuVisible}>
-      <GlassIntro active={menuVisible} skipIntro={skipIntro} onStageChange={setStage} onNavigate={openSection} />
+      <GlassIntro active={menuVisible} skipIntro={skipIntro} onStageChange={setStage} onNavigate={openSection} waveClock={menuWaveClock} />
     </div>}
     <div ref={scrollRef} className="portfolio-scroll" data-visible={contentVisible} inert={!contentVisible || !!transition}
       onClick={handleAnchor}>
-      <header ref={navigationRef} className="portfolio-bar">
-        <button className="menu-return" onClick={returnToMenu}>← К меню</button>
-        <nav aria-label="Разделы портфолио">
-          {SITE_SECTIONS.map((section, index) => <a key={section.slug} href={`#${section.slug}`}
-            aria-label={section.title} aria-current={activeSection === index ? "location" : undefined}>
-            <span className="nav-number">0{index + 1}</span><span className="nav-label">{section.title}</span>
-          </a>)}
-        </nav>
-        <span className="section-brand">labyla</span>
-      </header>
       {children}
     </div>
-    {(transition || contentVisible) && <PageTransition phase={phase} color={SITE_SECTIONS[transition?.index ?? activeSection].color}
-      flow={flow} onComplete={completePhase} />}
+    {(transition || contentVisible) && <PageTransition phase={phase} section={transition?.index ?? activeSection}
+      flow={flow} scrollRef={scrollRef} menuWaveClock={menuWaveClock} onComplete={completePhase} />}
   </div>;
 }

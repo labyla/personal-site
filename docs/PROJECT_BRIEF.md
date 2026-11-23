@@ -1,5 +1,12 @@
 # Project brief
 
+## 2026-11-23 — Chapter banners
+
+The four chapters open with a large title under the corresponding menu
+card's three fine-lined waves. The waves reach both screen edges. On entry from
+the menu the cards disappear first, then the title appears on the waves,
+followed by the glass background panels.
+
 ## 2026-11-23 — Liquid Editorial portfolio
 
 The root document contains one scrollable portfolio with About, Projects,

@@ -15,6 +15,7 @@ export function createPanelMaterial(flowTexture: Texture) {
       time: { value: 0 },
       driftTime: { value: 0 },
       assemblyLight: { value: 0 },
+      surfaceOpacity: { value: 1 },
     };
     return new ShaderMaterial({
       uniforms: { ...uniforms, wavesTime: uniforms.time },
@@ -24,7 +25,7 @@ export function createPanelMaterial(flowTexture: Texture) {
         varying vec2 vUv;
         uniform vec2 resolution;
         uniform float buildTime, assemblyLight, time, driftTime, coverMode, interactive;
-        uniform float wavesTime;
+        uniform float wavesTime, surfaceOpacity;
         uniform vec3 transitionTint;
         uniform vec4 contentFlow;
         uniform sampler2D flowField;
@@ -96,7 +97,7 @@ export function createPanelMaterial(flowTexture: Texture) {
           }
           float readingLight = mix(0.66, 0.88, smoothstep(0.25, 0.90, vUv.x));
           if (resolution.x < 640.0) readingLight = 0.67;
-          gl_FragColor = vec4(color * mix(1.0, readingLight, contentFlow.w), mix(1.0, coverage, coverMode));
+          gl_FragColor = vec4(color * mix(1.0, readingLight, contentFlow.w), mix(1.0, coverage, coverMode) * surfaceOpacity);
         }`,
     });
 }

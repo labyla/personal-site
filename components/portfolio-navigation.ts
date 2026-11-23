@@ -5,8 +5,8 @@ export function sectionFromHash(hash: string) {
   return SITE_SECTIONS.findIndex(section => hash === `#${section.slug}`);
 }
 
-export function sectionScrollTarget(top: number, header: number, max: number) {
-  return Math.min(Math.max(0, top - header - 16), Math.max(0, max));
+export function sectionScrollTarget(top: number, max: number) {
+  return Math.min(Math.max(0, top), Math.max(0, max));
 }
 
 export function portfolioFlow(top: number, height: number, starts: readonly number[]) {
@@ -26,8 +26,7 @@ export function portfolioFlow(top: number, height: number, starts: readonly numb
 }
 
 export function portfolioVisibility(section: number, phase: NavigationPhase, menuMounted: boolean) {
-  // Keep the scroller in the document under the cover and reveal it only once covered.
-  const contentVisible = (section >= 0 && phase !== "cover") || phase === "fade-out";
-  const menuVisible = menuMounted && (!contentVisible || phase === "fade-out");
+  const contentVisible = section >= 0 && phase !== "dismiss";
+  const menuVisible = menuMounted && !contentVisible;
   return { contentVisible, menuVisible };
 }

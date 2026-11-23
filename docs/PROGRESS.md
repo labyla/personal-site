@@ -1,5 +1,51 @@
 # Current progress
 
+## 2026-11-23 — Wave banners and title-first chapter entry
+
+Implemented four responsive headings using the menu ribbon shader and
+the corresponding card colors. Two ribbons sit behind the type and the
+foreground ribbon crosses it. Section entry clears the cards, continues
+the same wave clock under the title, then assembles the background glass.
+Reduced-motion navigation opens the destination directly.
+
+Docker tests (40), including the revised entry timeline and visibility
+assertions, and the production build passed. Internal browser captured all
+three entry phases, checked all four chapter banners and hash navigation,
+Back/Forward, and reduced-motion entry from the mobile carousel. No console
+errors were captured.
+
+Reduced the banner waves to three brighter crests above the text. The
+transparent full-width composition preserves pointer response in the
+background. Verified at 1920 and 390 CSS pixels in the production browser.
+
+Centred the viewport-height banner throughout entry and limited Gaussian
+blur to its underlying glass. Browser captures matched the centre through
+title, assembly and reading within 0.12 CSS px at 1280×720 and 390×844.
+Docker's 40 tests and production build passed.
+
+Restored the original fine ribbon lines in the headers. The backdrop blur
+now follows the ribbons with a shorter feathered vertical field. Internal
+browser checked desktop, mobile and the edge while scrolling into content.
+Production build and all 40 tests passed.
+
+Separated ribbon light from menu card opacity and title reveal. The chapter
+renderer maintains the shared tint and light after the wave-clock handoff.
+Verified the entry phases on desktop and mobile. Docker tests and build passed.
+
+Coupled the glass refraction and reflected light to the ribbon ridges.
+Removed the top navigation and carousel return control. Production browser
+verified desktop and mobile, the four footer links, and Back/Forward between
+the carousel and chapters. Docker tests and production build passed.
+
+Increased glass displacement and reflected light along the header waves.
+The blur locally softens less at each crest so the distortion remains
+visible. Production preview verified at 1280×720 and 390×844 without console
+errors. All 39 tests and the production build passed.
+
+Added a broader colored spill under the waves, with extra brightness on
+reflected glass. Desktop and mobile production previews passed without
+console errors. All 39 tests and the production build passed.
+
 ## 2026-11-23 — Glass portal from ENTER into the carousel
 
 ENTER now spreads a lilac portal across the ready menu. The rim uses the

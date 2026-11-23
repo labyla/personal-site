@@ -1,5 +1,32 @@
 # Architecture
 
+## 2026-11-23 — Wave banners and title-first chapter entry
+
+Each chapter has a semantic heading and a banner drawn by the resident
+content renderer. Visible banners reuse the carousel's three ribbon
+fields and tint. The banner composites the title atlas below the three
+full ribbon fields across the viewport width. The transparent areas reveal
+the interactive glass background, and pointer input reaches both layers.
+The HTML heading is retained for focus, accessibility, and the GPU fallback.
+Each banner fills the viewport. The entry animation and chapter anchor use
+the same origin, so the title gains opacity in place and the wave field
+keeps its centre and scale. The content renderer applies separable Gaussian
+blur to the interactive glass in a feathered band that follows the ribbons.
+Each ribbon ridge refracts and lights the background at its actual position.
+Refraction scales with the viewport, and local blur recedes along the
+crests to reveal the disturbed glass detail.
+A broader tinted light spill follows below each crest and lifts the real
+glass reflections beneath the waves.
+Chapter links live in the footer. Browser history still restores the carousel
+and reading positions.
+
+A carousel selection first fades the glass cards into the live ribbon
+background. The chapter renderer takes over at the same wave time, using
+the shared ribbon brightness and tint. The title opacity changes separately.
+Only then does the content scene assemble its flutes behind the banner.
+The chapter anchor is positioned under the menu before the title phase.
+Reduced motion opens the chapter directly.
+
 ## 2026-11-23 — Glass portal from intro to menu
 
 The lilac reveal advances the carousel's folded lens along the radial wave
