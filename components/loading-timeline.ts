@@ -18,6 +18,10 @@ export const INTRO_WAVE_START = 0.4;
 export const INTRO_WAVE_SPEED = 0.55;
 export const INTRO_PAUSE_SECONDS = 0.5;
 export const INTRO_WAVE_TAIL = 0.24;
+export const WAVE_REVEAL_FEATHER = 0.035;
+export const PORTAL_WAVE_SPEED = INTRO_WAVE_SPEED * 1.65;
+export const PORTAL_RIM_TAIL = 0.16;
+export const GLYPH_BEVEL = 41.4;
 export function introWaveGap(width: number, height: number) {
   const corner = Math.hypot(width, height) / Math.min(width, height) / 2;
   return (corner + INTRO_WAVE_TAIL) / INTRO_WAVE_SPEED + INTRO_PAUSE_SECONDS;
@@ -26,9 +30,30 @@ export function introDuration(width: number, height: number) {
   return INTRO_WAVE_START + INTRO_WAVE_COUNT * introWaveGap(width, height) - INTRO_PAUSE_SECONDS;
 }
 export const INTRO_SECONDS = introDuration(16, 9);
+
+export function introIndicatorFrame(time: number, enterStart: number, duration: number) {
+  const first = Math.max(0, Math.min(1, (time - INTRO_WAVE_START) / (enterStart - INTRO_WAVE_START)));
+  const second = Math.max(0, Math.min(1, (time - enterStart) / (duration - enterStart)));
+  const step = time >= enterStart ? "enter" : time >= INTRO_WAVE_START ? "labyla" : "start";
+  return { first, second, step };
+}
+
+export function portalWordmarkOpacity(secondsAfterWave: number) {
+  const fade = Math.max(0, Math.min(1, secondsAfterWave - 1));
+  return 1 - fade * fade * (3 - 2 * fade);
+}
+
+export function portalBackdropEnd(width: number, height: number) {
+  const corner = Math.hypot(width, height) / 2;
+  // Bound the bevel offset and farthest RGB sample, even outside the viewport.
+  const refraction = GLYPH_BEVEL * 1.1 * 1.4;
+  // Each of the three simplex corners contributes less than 1.08 before the 0.075 scale.
+  const noise = 0.25;
+  return ((corner + refraction) / Math.min(width, height) + noise + PORTAL_RIM_TAIL) / PORTAL_WAVE_SPEED;
+}
+
 export const ASSEMBLY_SECONDS = 1.15 + 11 * 0.075;
 export const TRANSITION_FADE_SECONDS = 1.2;
-export const MORPH_SECONDS = 2.6;
 export const BALL_BOUNCE_SECONDS = 0.4;
 export const ENTER_REVEAL_SECONDS = 1.1;
 export const ENTER_VAPOR_SECONDS = 0.55;
@@ -81,12 +106,6 @@ export function sectionReveal(seconds: number, index: number) {
 export function entryRevealProgress(elapsed: number, withFlutedBackground = true) {
   const delay = withFlutedBackground ? ASSEMBLY_SECONDS + TRANSITION_FADE_SECONDS : 0;
   return Math.max(0, Math.min(1, (elapsed - delay) / ENTER_REVEAL_SECONDS));
-}
-
-export function ballLayout(width: number) {
-  const gap = Math.min(16, width * 0.025);
-  const radius = Math.min(42, (width - 32 - gap * 5) / 12);
-  return { radius, pitch: radius * 2 + gap };
 }
 
 // Cubic acceleration and mirrored braking over a short direct displacement.

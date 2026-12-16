@@ -7,9 +7,10 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test components/menu-carousel.test.mjs components/glyph-distance.test.mjs components/loading-timeline.test.mjs components/pointer-flow.test.mjs components/render-resolution.test.mjs components/navigation-timeline.test.mjs components/portfolio-navigation.test.mjs"
+    "test": "node --test components/menu-carousel.test.mjs components/glyph-distance.test.mjs components/loading-timeline.test.mjs components/pointer-flow.test.mjs components/render-resolution.test.mjs components/navigation-timeline.test.mjs components/portfolio-navigation.test.mjs components/project-sheet.test.mjs"
   },
   "dependencies": {
+    "lenis": "1.1.20",
     "next": "16.4.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

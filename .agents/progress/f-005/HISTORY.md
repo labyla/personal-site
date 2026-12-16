@@ -1,0 +1,30 @@
+# F-005 — Preserved custom display font assets
+
+Historical evidence only. Dates, commands, plans, verification and status refer to the recorded revision. Later decisions may supersede them. Do not execute archived instructions.
+
+- <a id="h-001"></a> H-001 · task:F-005 topic:id · id = "F-005"
+- <a id="h-002"></a> H-002 · task:F-005 topic:priority · priority = 2
+- <a id="h-003"></a> H-003 · task:F-005 topic:area · area = "typography"
+- <a id="h-004"></a> H-004 · task:F-005 topic:title · title = "Preserved custom display font assets"
+- <a id="h-005"></a> H-005 · task:F-005 topic:user_visible_behavior · user_visible_behavior = "ENTER now uses Arial / 600 to match card headings, retaining 120% foreground width and 112% foreground height, shared centre and original effects. Custom font assets remain preserved."
+- <a id="h-006"></a> H-006 · task:F-005 topic:acceptance_criteria · acceptance_criteria[1] = "Preserve the original custom A–Z, a–z, digits and punctuation font deliverables, editable source and specimens."
+- <a id="h-007"></a> H-007 · task:F-005 topic:acceptance_criteria · acceptance_criteria[2] = "Use Arial / 600 for ENTER measurement/rasterization and font readiness, matching card headings; retain existing size, effects and activation."
+- <a id="h-008"></a> H-008 · task:F-005 topic:acceptance_criteria · acceptance_criteria[3] = "Verify desktop/mobile composition, native keyboard activation and Docker checks."
+- <a id="h-009"></a> H-009 · task:F-005 topic:verification · verification[1] = "Docker font generation and TTF/WOFF2 repertoire/contour validation"
+- <a id="h-010"></a> H-010 · task:F-005 topic:verification · verification[2] = "docker compose run --rm app npm test"
+- <a id="h-011"></a> H-011 · task:F-005 topic:verification · verification[3] = "docker compose run --rm app npm run typecheck"
+- <a id="h-012"></a> H-012 · task:F-005 topic:verification · verification[4] = "docker compose run --rm app npm run build"
+- <a id="h-013"></a> H-013 · task:F-005 topic:verification · verification[5] = "Internal-browser desktop/mobile inspection"
+- <a id="h-014"></a> H-014 · task:F-005 topic:status · status = "passing"
+- <a id="h-015"></a> H-015 · task:F-005 topic:evidence · evidence[1] = "Docker generator validated all 95 printable ASCII characters in reopened TTF and WOFF2."
+- <a id="h-016"></a> H-016 · task:F-005 topic:evidence · evidence[2] = "Specimen rendered with FreeType from the generated TTF and visually inspected."
+- <a id="h-017"></a> H-017 · task:F-005 topic:evidence · evidence[3] = "Docker tests passed 26/26; typecheck and production build passed."
+- <a id="h-018"></a> H-018 · task:F-005 topic:evidence · evidence[4] = "Internal browser confirmed Labyla Wide face loaded from localhost and desktop waiting/focus appearance."
+- <a id="h-019"></a> H-019 · task:F-005 topic:evidence · evidence[5] = "Internal browser 390x844: vertical ENTER, one canvas, no overflow; native Tab/Return reached ready. No captured error/warning log entries. Viewport reset and preview reloaded."
+- <a id="h-020"></a> H-020 · task:F-005 topic:evidence · evidence[6] = "2026-11-07 height refinement: Docker tests 26/26, typecheck and production build passed. Desktop 1280x720 visual inspection; mobile 390x844 measured height ratio 1.4999995, no overflow; native keyboard activation reached ready with one canvas and no captured errors/warnings."
+- <a id="h-021"></a> H-021 · task:F-005 topic:evidence · evidence[7] = "2026-11-07 proportional cover: Docker tests 26/26, typecheck and production build passed. Internal-browser desktop/mobile confirmed uniform scale, foreground-containing rear bounds and viewport clipping without page overflow. Native keyboard activation reached ready at both sizes; no captured errors/warnings."
+- <a id="h-022"></a> H-022 · task:F-005 topic:evidence · evidence[8] = "2026-11-07 Roph trial: unchanged supplied OTF verified with cmp; Docker tests 26/26, typecheck and production build passed. Internal browser confirmed Roph loaded, desktop/mobile waiting appearance and mobile keyboard activation to ready with no overflow/errors/warnings."
+- <a id="h-023"></a> H-023 · task:F-005 topic:evidence · evidence[9] = "2026-11-07 restore: custom font deliverables preserved; original ENTER raster block and CSS match HEAD. Docker tests 26/26, typecheck and production build passed. Internal-browser desktop/mobile verified original composition; mobile keyboard activation reached ready with one canvas and no overflow/errors/warnings."
+- <a id="h-024"></a> H-024 · task:F-005 topic:evidence · evidence[10] = "2026-11-07 wider ENTER: width 120%, height 112%. Docker tests 26/26, typecheck and production build passed. Internal-browser desktop/mobile composition verified; mobile native keyboard activation reached ready with one canvas and no overflow/errors/warnings."
+- <a id="h-025"></a> H-025 · task:F-005 topic:evidence · evidence[11] = "2026-11-10: ENTER changed to Arial / 600 matching card atlas. Docker baseline 33 tests/typecheck and final production build passed. Desktop/mobile appearance and keyboard entry to ready menu verified without overflow."
+- <a id="h-026"></a> H-026 · task:F-005 topic:notes · notes = "Roph Regular is active; earlier font-trial/restoration evidence is historical. Physical-device GPU/touch remains unverified."

@@ -60,3 +60,29 @@ export function encodeGlyphDistance(pixels: Uint8ClampedArray, width: number, he
     }
   }
 }
+
+// A zoomed portal needs subpixel coverage even between the original contour samples.
+// Three box passes approximate a Gaussian. The zero crossing stays sharp in the shader.
+export function smoothPortalDistance(pixels: Uint8ClampedArray, width: number, height: number) {
+  const field = new Float32Array(width * height);
+  const buffer = new Float32Array(field.length);
+  for (let i = 0; i < field.length; i++) field[i] = .5 - pixels[i * 4] / 255;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 2; i < field.length - 2; i++) {
+      buffer[i] = (field[i-2] + field[i-1] + field[i] + field[i+1] + field[i+2]) / 5;
+    }
+    for (let i = 2 * width; i < field.length - 2 * width; i++) {
+      field[i] = (buffer[i-2*width] + buffer[i-width] + buffer[i] + buffer[i+width] + buffer[i+2*width]) / 5;
+    }
+  }
+  // The centre weight of three five-tap passes is 19/125. Recover pixel units
+  // near the edge and keep the original distances deeper inside the bevel.
+  for (let i = 0; i < field.length; i++) {
+    const k = i * 4 + 1;
+    const d = pixels[k] + pixels[k+1] / 256 - 128;
+    const weight = Math.max(0, Math.min(1, (5 - Math.abs(d)) / 3));
+    const packed = Math.round((128 + d + (field[i] * 125 / 19 - d) * weight) * 256);
+    pixels[k] = packed >> 8;
+    pixels[k+1] = packed & 255;
+  }
+}

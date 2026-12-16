@@ -1,6 +1,6 @@
 // Adapted from the public PaperShader in niksoriginals.in's contact block.
 // Retains its nested simplex/four-octave field; uses smooth silver stops without granular noise.
-export const menuGrainShader = `
+export const menuNoiseShader = `
 vec3 menuPermute(vec3 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
 float menuNoise(vec2 v) {
   const vec4 C = vec4(0.211324865405187, 0.366025403784439,
@@ -43,6 +43,10 @@ float menuFbm(vec2 uv) {
 }
 
 
+`;
+
+export const menuGrainShader = `
+  ${menuNoiseShader}
   vec3 silverField(vec2 uv, float t) {
     float n1 = menuNoise(uv * 2.0 + vec2(t * 0.2, t * 0.15));
     float n2 = menuNoise(uv * 3.5 - vec2(t * 0.15, t * 0.25) + n1 * 0.5);

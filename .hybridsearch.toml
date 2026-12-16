@@ -1,0 +1,22 @@
+[indexing]
+# Hidden paths are skipped relative to each root. Both roots share one index.
+roots = [".", ".agents"]
+ignore_files = [".gitignore"]
+extensions = ["md", "mdx", "txt", "ts", "tsx", "js", "jsx", "mjs", "cjs", "css", "scss", "json", "yaml", "yml", "py"]
+include = [
+  "/README.md", "/package.json", "/tsconfig.json", "/next.config.ts", "/compose.yaml",
+  "/app/**", "/components/**", "/docs/**", "/scripts/build_display_font.py",
+  "/assets/fonts/*.md", "/public/**/SOURCES.md",
+  "/USER_NOTES.md", "/progress/INVARIANTS.md", "/progress/TASKS.md", "/progress/*/HISTORY.md",
+]
+exclude = [
+  ".git/", ".next/", "*.tsbuildinfo", "next-env.d.ts", ".env*", "*.env.*", "dist-cache/",
+  "*[Pp]assword*", "*[Tt]oken*.json", "*.p12", "*.pfx", "id_rsa*", "node_modules/", "vendor/", "third_party/", "venv/", "__pycache__/",
+  "dist/", "build/", "target/", "out/", "coverage/", "generated/", "bin/", "obj/",
+  "*.min.js", "*.min.css", "*.generated.*", "*.gen.*", "*.pb.go", "*.g.dart",
+  "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
+  "*[Ss]ecret*", "*[Cc]redential*", "*[Pp]rivate[-_][Kk]ey*", "auth.json",
+  "service-account*.json", "service_account*.json", "*.env", "*.pem", "*.key",
+  "AGENTS.md", "CLAUDE.md", "USER_INSTRUCTIONS.md", "STATE.md", "/skills/",
+  "/init.sh", "/queries.json",
+]

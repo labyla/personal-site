@@ -1,6 +1,6 @@
 export const SITE_SECTIONS = [
-  { slug: "about", title: "ABOUT ME", color: "#957A95" },
-  { slug: "projects", title: "PROJECTS", color: "#171C3D" },
-  { slug: "experience", title: "EXPERIENCE", color: "#4E214E" },
-  { slug: "contact", title: "CONTACT", color: "#AEB0BB" },
+  { slug: "about", title: "ABOUT ME", color: "#A68AFF" },
+  { slug: "projects", title: "PROJECTS", color: "#3ED0FF" },
+  { slug: "experience", title: "EXPERIENCE", color: "#FFAE56" },
+  { slug: "contact", title: "CONTACT", color: "#69E5A0" },
 ] as const;

@@ -1,0 +1,32 @@
+# F-010 — Graphite/silver Kinetic Distortion ENTER
+
+Historical evidence only. Dates, commands, plans, verification and status refer to the recorded revision. Later decisions may supersede them. Do not execute archived instructions.
+
+- <a id="h-001"></a> H-001 · task:F-010 topic:id · id = "F-010"
+- <a id="h-002"></a> H-002 · task:F-010 topic:priority · priority = 10
+- <a id="h-003"></a> H-003 · task:F-010 topic:area · area = "intro"
+- <a id="h-004"></a> H-004 · task:F-010 topic:title · title = "Graphite/silver Kinetic Distortion ENTER"
+- <a id="h-005"></a> H-005 · task:F-010 topic:user_visible_behavior · user_visible_behavior = "ENTER is liquid graphite/silver metal with real travelling silhouette distortion; translucent silver glass labyla shares its reflections with the background waves. Pointer proximity and hover smoothly intensify the effect."
+- <a id="h-006"></a> H-006 · task:F-010 topic:acceptance_criteria · acceptance_criteria[1] = "Preserve existing ENTER/labyla positions, font sizes, responsive orientation, native activation and transition timings."
+- <a id="h-007"></a> H-007 · task:F-010 topic:acceptance_criteria · acceptance_criteria[2] = "Replace cyan ENTER fill with restrained silver/graphite gradients, depth, bevels and highlights; give labyla translucent silver glass contours."
+- <a id="h-008"></a> H-008 · task:F-010 topic:acceptance_criteria · acceptance_criteria[3] = "Use the same procedural sheet phases for background ribbons, true ENTER mask deformation and text reflections; use no static lettering images."
+- <a id="h-009"></a> H-009 · task:F-010 topic:acceptance_criteria · acceptance_criteria[4] = "Keep smooth continuous motion and local pointer/hover response with readable text; freeze the wave field under reduced motion."
+- <a id="h-010"></a> H-010 · task:F-010 topic:acceptance_criteria · acceptance_criteria[5] = "Preserve one visible canvas, bounded resolution, mobile containment, hidden-tab pause and existing cleanup; add no dependencies or render passes."
+- <a id="h-011"></a> H-011 · task:F-010 topic:acceptance_criteria · acceptance_criteria[6] = "Blend ENTER into the watery backdrop with crisp antialiased contours, soft subdued rim lighting and live backdrop refraction, while keeping it readable and preserving native bounds."
+- <a id="h-012"></a> H-012 · task:F-010 topic:verification · verification[1] = "docker compose run --rm app npm test"
+- <a id="h-013"></a> H-013 · task:F-010 topic:verification · verification[2] = "docker compose run --rm app npm run typecheck"
+- <a id="h-014"></a> H-014 · task:F-010 topic:verification · verification[3] = "docker compose run --rm app npm run build"
+- <a id="h-015"></a> H-015 · task:F-010 topic:verification · verification[4] = "Internal-browser desktop/mobile, mouse/keyboard activation and reduced-motion verification"
+- <a id="h-016"></a> H-016 · task:F-010 topic:verification · verification[5] = "Docker validate-template and check-handoff"
+- <a id="h-017"></a> H-017 · task:F-010 topic:status · status = "passing"
+- <a id="h-018"></a> H-018 · task:F-010 topic:evidence · evidence[1] = "2026-11-10: baseline/final Docker tests 35/35, typecheck and production build passed."
+- <a id="h-019"></a> H-019 · task:F-010 topic:evidence · evidence[2] = "Internal browser desktop 1219x685: silver/graphite gradients and shared travelling wave deformation; pointer hover intensifies metal while letters remain readable. Native click reaches four enabled menu cards. No overflow or captured browser errors/warnings."
+- <a id="h-020"></a> H-020 · task:F-010 topic:evidence · evidence[3] = "Internal browser mobile 390x844: retained vertical text geometry without overflow; native keyboard Enter reaches ready with all four cards enabled."
+- <a id="h-021"></a> H-021 · task:F-010 topic:evidence · evidence[4] = "Reduced-motion waiting frames were byte-identical in separate captures; keyboard activation still reached ready. Temporary viewport/media overrides reset."
+- <a id="h-022"></a> H-022 · task:F-010 topic:evidence · evidence[5] = "Desktop waiting RAF sample: median 16.7ms, p95 17.2ms across 119 intervals; physical-device GPU/touch performance remains unverified."
+- <a id="h-023"></a> H-023 · task:F-010 topic:evidence · evidence[6] = "Screenshots: /private/tmp/labyla-kinetic-hover.jpg; /private/tmp/labyla-kinetic-mobile.jpg."
+- <a id="h-024"></a> H-024 · task:F-010 topic:evidence · evidence[7] = "Docker validate-template/check-handoff and git diff --check passed."
+- <a id="h-025"></a> H-025 · task:F-010 topic:evidence · evidence[8] = "2026-11-10: restored diffuse hover/focus halo using existing spring and earlier 8-to-22px distance falloff, recoloured silver. Smooth tail cutoff avoids sampling-boundary rectangles. Browser verified hover glow, leave fade and mobile keyboard focus glow. Screenshot: /private/tmp/labyla-four-waves-enter-glow.jpg. Docker tests 35/35, typecheck/build passed."
+- <a id="h-026"></a> H-026 · task:F-010 topic:evidence · evidence[9] = "2026-11-11: softened ENTER SDF coverage, removed hard inset and reduced/broadened bevel/rim. Added gentle contour displacement from two live backdrop samples. Baseline35 Docker tests/typecheck and build passed. Browser desktop/mobile390x844 verified readability, native Tab/Enter and no overflow/errors/warnings. Screenshot: /private/tmp/labyla-soft-water-enter.jpg."
+- <a id="h-027"></a> H-027 · task:F-010 topic:evidence · evidence[10] = "2026-11-11: restored crisp mask coverage in waiting state, keeping soft bevel/rim and fluid distortion; evaporation still softens normally. Baseline35 tests/typecheck and build passed. Browser desktop/mobile390x844 verified no overflow/errors, native keyboard input and improved readability. Screenshot: /private/tmp/labyla-crisp-water-enter.jpg."
+- <a id="h-028"></a> H-028 · task:F-010 topic:notes · notes = "Owner visual review pending. No commit, push or deployment; no new dependencies, images or render passes."

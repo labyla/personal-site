@@ -11,6 +11,10 @@ export class PointerFlow {
   private sources: { x: number; y: number; vx: number; vy: number }[] = [];
   private maximum = 0;
 
+  get hasTrail() {
+    return this.maximum >= 0.0001;
+  }
+
   update(dt: number, x: number, y: number, active: boolean, aspect: number) {
     return this.updateMany(dt, [{ x, y, active }], aspect);
   }
@@ -37,7 +41,7 @@ export class PointerFlow {
         brushes.push({ x, y, vx: previous.vx, vy: previous.vy, speed, radiusSquared: radius * radius });
       }
     }
-    if (brushes.length === 0 && this.maximum < 0.0001) return false;
+    if (brushes.length === 0 && !this.hasTrail) return false;
 
     const fade = 1 - dt;
     const flowSpeed = 13 * 50 * dt;

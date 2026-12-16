@@ -1,9 +1,18 @@
-export const ribbonShader = `
-  float ribbonBand(vec2 uv, float phase, float time, float reaction) {
+import { SITE_SECTIONS } from "./site-sections";
+
+const sectionTints = SITE_SECTIONS.map(({ color }) => {
+  const rgb = [1, 3, 5].map(offset => (parseInt(color.slice(offset, offset + 2), 16) / 255).toFixed(5));
+  return `vec3(${rgb.join(", ")})`;
+});
+
+const ribbonShader = `
+  float ribbonBand(vec2 uv, float phase, float time, float reaction, float curvature) {
     float curve = sin(uv.x * 3.7 + phase + time * 0.19) * 0.19
       + sin(uv.x * 6.2 - time * 0.13 + phase) * 0.065;
     float width = 0.07 + 0.13 * (0.5 + 0.5 * sin(uv.x * 4.1 + phase - time * 0.16));
-    return (uv.y - curve - reaction) / width;
+    // Blend the physical crest and width before computing its distance field.
+    float crest = mix(-0.55 * 0.135, curve + reaction - 0.55 * width, curvature);
+    return (uv.y - crest) / mix(0.135, width, curvature) - 0.55;
   }
   vec2 ribbon(float band) {
     float lineCoord = band * 16.0;
@@ -21,16 +30,14 @@ export const ribbonShader = `
 // Analytic ribbons shared by the carousel and chapter banners.
 export const menuRibbonShader = `
   vec3 panelTint(int i) {
-    if (i == 0) return vec3(0.58431, 0.47843, 0.58431);
-    if (i == 1) return vec3(0.09020, 0.10980, 0.23922);
-    if (i == 2) return vec3(0.30588, 0.12941, 0.30588);
-    return vec3(0.68235, 0.69020, 0.73333);
+    if (i == 0) return ${sectionTints[0]};
+    if (i == 1) return ${sectionTints[1]};
+    if (i == 2) return ${sectionTints[2]};
+    return ${sectionTints[3]};
   }
   ${ribbonShader}
   vec3 panelLightTint(int i) {
-    vec3 tint = panelTint(i);
-    return i == 3 ? mix(tint, panelTint(0), 0.4)
-      : mix(tint, vec3(0.92, 0.87, 1.0), i == 1 ? 0.32 : 0.22);
+    return mix(panelTint(i), vec3(0.95), 0.18);
   }
   float menuWavePhase(int from, int to, float blend, float rate) {
     float phase = float(from) * rate;
@@ -40,11 +47,17 @@ export const menuRibbonShader = `
   float menuRibbonReaction(vec2 uv, vec2 pointerDelta, float time) {
     return exp(-dot(pointerDelta, pointerDelta) * 14.0) * sin(uv.x * 5.0 + time * 0.7) * 0.035;
   }
+  float menuRibbonBand(vec2 uv, int index, float phase, float lowerPhase, float time, float reaction, float curvature) {
+    if (index == 0) return ribbonBand(uv + vec2(0.0, 0.24), lowerPhase, time, reaction, curvature);
+    if (index == 1) return ribbonBand(uv + vec2(0.18, -0.29), 2.4 + phase, time, reaction, curvature);
+    return ribbonBand(vec2(-uv.x, uv.y) + vec2(0.0, -0.03), 4.7 + phase, time, reaction, curvature);
+  }
   vec3 menuRibbonBands(vec2 uv, int from, int to, float blend, float time, float reaction) {
     float phase = menuWavePhase(from, to, blend, 1.0);
-    return vec3(ribbonBand(uv + vec2(0.0, 0.24), menuWavePhase(from, to, blend, 1.3), time, reaction),
-      ribbonBand(uv + vec2(0.18, -0.29), 2.4 + phase, time, reaction),
-      ribbonBand(vec2(-uv.x, uv.y) + vec2(0.0, -0.03), 4.7 + phase, time, reaction));
+    float lowerPhase = menuWavePhase(from, to, blend, 1.3);
+    return vec3(menuRibbonBand(uv, 0, phase, lowerPhase, time, reaction, 1.0),
+      menuRibbonBand(uv, 1, phase, lowerPhase, time, reaction, 1.0),
+      menuRibbonBand(uv, 2, phase, lowerPhase, time, reaction, 1.0));
   }
   void menuRibbonLayers(vec2 uv, int from, int to, float blend, float time, float reaction,
       out vec2 back, out vec2 front) {

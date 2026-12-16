@@ -1,36 +1,52 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CHAPTER_TITLE_SECONDS, MENU_DISMISS_SECONDS, navigationFrame } from "./navigation-timeline.ts";
+import { CHAPTER_ASSEMBLY_SECONDS, CHAPTER_SETTLE_SECONDS, MENU_FADE_SECONDS, menuDismissOpacity, navigationFrame } from "./navigation-timeline.ts";
 import { ASSEMBLY_SECONDS } from "./loading-timeline.ts";
 
-test("the carousel clears before the title, and the title completes before the glass arrives", () => {
-  const dismissed = navigationFrame("dismiss", MENU_DISMISS_SECONDS);
-  assert.equal(dismissed.done, true);
-  assert.equal(dismissed.bannerOpacity, 0);
-  assert.equal(dismissed.surfaceOpacity, 0);
-  const title = navigationFrame("title", CHAPTER_TITLE_SECONDS / 2);
-  assert.equal(title.titleReveal, 0.5);
-  assert.equal(navigationFrame("title", 0).bannerOpacity, 1);
-  assert.equal(title.bannerOpacity, 1);
-  assert.equal(title.surfaceOpacity, 0);
-  assert.equal(title.done, false);
-  const revealed = navigationFrame("title", CHAPTER_TITLE_SECONDS);
-  assert.equal(revealed.titleReveal, 1);
-  assert.equal(revealed.done, true);
+test("the carousel fades smoothly before the glass and title assemble", () => {
+  assert.equal(menuDismissOpacity(0), 1);
+  assert.ok(menuDismissOpacity(MENU_FADE_SECONDS / 4) > 0.75);
+  assert.equal(menuDismissOpacity(MENU_FADE_SECONDS / 2), 0.5);
+  assert.equal(menuDismissOpacity(MENU_FADE_SECONDS), 0);
+  assert.equal(menuDismissOpacity(0, true), 0);
+});
+
+test("the assembly starts as soon as the carousel fades", () => {
+  const opening = navigationFrame("dismiss", 0);
+  assert.equal(opening.surfaceOpacity, 0);
+  assert.equal(navigationFrame("dismiss", MENU_FADE_SECONDS / 2).done, false);
+  assert.equal(navigationFrame("dismiss", MENU_FADE_SECONDS).done, true);
   const assembly = navigationFrame("assemble", 0);
-  assert.equal(assembly.titleReveal, 1);
-  assert.equal(assembly.bannerOpacity, title.bannerOpacity);
+  assert.equal(assembly.buildTime, 0);
   assert.equal(assembly.surfaceOpacity, 0);
 });
-test("the final assembly frame matches the reading surface", () => {
-  const end = navigationFrame("assemble", ASSEMBLY_SECONDS);
+test("the glass assembles at full light before it dims in place", () => {
+  const assembled = navigationFrame("assemble", CHAPTER_ASSEMBLY_SECONDS);
+  assert.equal(navigationFrame("assemble", ASSEMBLY_SECONDS).done, false);
+  const halfway = navigationFrame("assemble", CHAPTER_ASSEMBLY_SECONDS / 2);
+  assert.equal(halfway.assemblyLight, 1);
+  assert.equal(halfway.buildTime, ASSEMBLY_SECONDS / 2);
+  assert.equal(assembled.done, true);
+  assert.equal(assembled.assemblyLight, 1);
+  assert.equal(assembled.surfaceOpacity, 1);
+  const settle = navigationFrame("settle", 0);
+  assert.equal(settle.assemblyLight, assembled.assemblyLight);
+  assert.equal(settle.buildTime, assembled.buildTime);
+  const middle = navigationFrame("settle", CHAPTER_SETTLE_SECONDS / 2);
+  assert.equal(middle.assemblyLight, 0.5);
+  assert.equal(middle.surfaceOpacity, 1);
+  const end = navigationFrame("settle", CHAPTER_SETTLE_SECONDS);
+  const reading = navigationFrame("background", 0);
   assert.equal(end.done, true);
-  assert.equal(end.surfaceOpacity, 1);
-  assert.equal(end.bannerOpacity, navigationFrame("background", 0).bannerOpacity);
-  assert.equal(end.buildTime, navigationFrame("background", 0).buildTime);
+  assert.equal(end.assemblyLight, reading.assemblyLight);
+  assert.equal(end.buildTime, reading.buildTime);
 });
 test("reduced motion completes travel and fades immediately but leaves background resident", () => {
-  for (const phase of ["dismiss", "title", "assemble"]) assert.equal(navigationFrame(phase, 0, true).done, true);
+  for (const phase of ["dismiss", "assemble", "settle"]) {
+    const frame = navigationFrame(phase, 0, true);
+    assert.equal(frame.done, true);
+    assert.equal(frame.assemblyLight, 0);
+  }
   assert.equal(navigationFrame("background", 0, true).done, false);
   assert.equal(navigationFrame("background", 0, true).buildTime, ASSEMBLY_SECONDS);
 });

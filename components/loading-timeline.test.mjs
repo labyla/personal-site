@@ -1,6 +1,32 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LETTER_PANELS, sectionLayout, sectionReveal, letterFlightArrival, letterFlightProgress, SECTION_FLIGHT_SECONDS, SECTION_UNFOLD_SECONDS, TRANSITION_SECONDS, ASSEMBLY_SECONDS, MORPH_SECONDS, BALL_BOUNCE_SECONDS, entryVaporProgress, ENTER_VAPOR_SECONDS, stepEnterHover, ENTER_REVEAL_SECONDS, ballTravel, ballBounce, letterShape, entryRevealProgress, letterBallPosition, TRANSITION_FADE_SECONDS, transitionLight, stepIntroScroll, introScrollProgress, introDuration, introWaveGap, INTRO_WAVE_COUNT, INTRO_WAVE_START, INTRO_WAVE_SPEED, INTRO_PAUSE_SECONDS, INTRO_WAVE_TAIL } from "./loading-timeline.ts";
+import { GLYPH_BEVEL, INTRO_WAVE_TAIL, PORTAL_RIM_TAIL, PORTAL_WAVE_SPEED, introIndicatorFrame, portalBackdropEnd, portalWordmarkOpacity } from "./loading-timeline.ts";
+
+test("the second milestone lights at the start of ENTER and the final link fills until activation", () => {
+  for (const [width, height] of [[1280, 720], [390, 844]]) {
+    const duration = introDuration(width, height);
+    const enter = INTRO_WAVE_START + introWaveGap(width, height);
+    const at = (time) => introIndicatorFrame(time, enter, duration);
+    assert.equal(at(enter - 0.001).step, "labyla");
+    assert.deepEqual(at(enter), { first: 1, second: 0, step: "enter" });
+    const halfway = at((duration + enter) / 2);
+    assert.ok(Math.abs(halfway.second - 0.5) < 1e-12);
+    assert.deepEqual(at(duration), { first: 1, second: 1, step: "enter" });
+  }
+});
+import { LETTER_PANELS, sectionLayout, sectionReveal, letterFlightArrival, letterFlightProgress, SECTION_FLIGHT_SECONDS, SECTION_UNFOLD_SECONDS, TRANSITION_SECONDS, ASSEMBLY_SECONDS, BALL_BOUNCE_SECONDS, entryVaporProgress, ENTER_VAPOR_SECONDS, stepEnterHover, ENTER_REVEAL_SECONDS, ballTravel, ballBounce, letterShape, entryRevealProgress, letterBallPosition, TRANSITION_FADE_SECONDS, transitionLight, stepIntroScroll, introScrollProgress, introDuration, introWaveGap, INTRO_WAVE_COUNT, INTRO_WAVE_START, INTRO_WAVE_SPEED, INTRO_PAUSE_SECONDS } from "./loading-timeline.ts";
+
+test("the portal can stop drawing water before the fade and after covering the farthest refracted sample", () => {
+  for (const [width, height] of [[1280, 720], [390, 844], [320, 568], [3440, 1440]]) {
+    const corner = Math.hypot(width, height) / 2;
+    const shorterSide = Math.min(width, height);
+    const farthestSample = (corner + GLYPH_BEVEL * 1.1 * 1.4) / shorterSide;
+    const cutoff = portalBackdropEnd(width, height);
+    assert.ok(cutoff * PORTAL_WAVE_SPEED >= farthestSample + 0.24 + PORTAL_RIM_TAIL);
+    const verifiedWave = (corner / shorterSide + INTRO_WAVE_TAIL) / PORTAL_WAVE_SPEED;
+    assert.equal(portalWordmarkOpacity(cutoff - verifiedWave), 1);
+  }
+});
 
 test("two intro pulses complete only after the final halo clears every viewport corner", () => {
   assert.equal(INTRO_WAVE_COUNT, 2);
@@ -14,6 +40,15 @@ test("two intro pulses complete only after the final halo clears every viewport 
     const lastRadius = (cycle - INTRO_WAVE_START - (INTRO_WAVE_COUNT - 1) * gap) * INTRO_WAVE_SPEED;
     assert.ok(Math.abs(lastRadius - INTRO_WAVE_TAIL - corner) < 1e-12);
   }
+});
+
+test("the portal holds the wordmark and menu blur for one second before a one-second fade", () => {
+  for (const seconds of [-0.5, 0, 0.5, 1]) assert.equal(portalWordmarkOpacity(seconds), 1);
+  assert.equal(portalWordmarkOpacity(1.25), 0.84375);
+  assert.equal(portalWordmarkOpacity(1.5), 0.5);
+  assert.equal(portalWordmarkOpacity(1.75), 0.15625);
+  assert.equal(portalWordmarkOpacity(2), 0);
+  assert.equal(portalWordmarkOpacity(3), 0);
 });
 
 test("assembly duration includes the final block's stagger and full arrival", () => {

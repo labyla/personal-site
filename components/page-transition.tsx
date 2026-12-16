@@ -5,25 +5,29 @@ import { Color, DataTexture, LinearFilter, Mesh, OrthographicCamera, PlaneGeomet
 import { createPanelMaterial } from "./panel-material";
 import { navigationFrame, type NavigationPhase } from "./navigation-timeline";
 import { FLOW_SIZE, PointerFlow } from "./pointer-flow";
-import { renderResolution } from "./render-resolution";
+import { chapterGlassRatio, renderResolution } from "./render-resolution";
 import type { portfolioFlow } from "./portfolio-navigation";
 import { SITE_SECTIONS } from "./site-sections";
 import { carouselLayout } from "./menu-carousel";
-import { createChapterBannerMaterial } from "./chapter-banner-material";
+import { chapterRibbonFieldShader, chapterTitleMaskShader, chapterTitleScale, createChapterBannerMaterial } from "./chapter-banner-material";
+import { chapterWaveShader } from "./wave-background";
+import { menuNoiseShader } from "./menu-grain";
 import { gaussianBlurShader } from "./screen-blur";
 import { menuRibbonShader } from "./wave-panel";
 
-export function PageTransition({ phase, section, flow: scrollFlow, scrollRef, menuWaveClock, onComplete }: {
+export function PageTransition({ phase, section, startedAt, flow: scrollFlow, scrollRef, menuWaveClock, menuWavePointer, onComplete }: {
   phase: NavigationPhase; section: number; onComplete: () => void;
+  startedAt: number;
   flow: RefObject<ReturnType<typeof portfolioFlow>>;
   scrollRef: RefObject<HTMLDivElement | null>;
   menuWaveClock: RefObject<number>;
+  menuWavePointer: RefObject<{ x: number; y: number }>;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const state = useRef({ phase, section, onComplete });
+  const state = useRef({ phase, section, startedAt, onComplete });
   const wakeRef = useRef<() => void>(() => {});
-  useLayoutEffect(() => { state.current = { phase, section, onComplete }; wakeRef.current(); }, [phase, section, onComplete]);
-  useLayoutEffect(() => {
+  useLayoutEffect(() => { state.current = { phase, section, startedAt, onComplete }; wakeRef.current(); }, [phase, section, startedAt, onComplete]);
+  function setupRenderer() {
     const host = hostRef.current!;
     let renderer: WebGLRenderer;
     try {
@@ -49,17 +53,19 @@ export function PageTransition({ phase, section, flow: scrollFlow, scrollRef, me
     material.transparent = true;
     material.uniforms.coverMode.value = 1;
     const palette = SITE_SECTIONS.map(section => new Color(section.color).convertLinearToSRGB());
-    const tint = new Color();
-    let position = scrollFlow.current.position;
-    let travel = scrollFlow.current.travel;
-    let separation = 0;
     const geometry = new PlaneGeometry(2, 2);
     const scene = new Scene();
     const banner = createChapterBannerMaterial(material.vertexShader);
     const glassImage = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false });
     const horizontalBlur = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false });
     const blurStep = { value: new Vector2() };
-    const blurRanges = SITE_SECTIONS.map(() => new Vector2(2, 2));
+    const compositeRibbons = { value: false };
+    const chapterProgress = { value: 0 };
+    const projectsReveal = { value: 0 };
+    const waveTarget = { value: 0 };
+    const ribbonTintTo = { value: 0 };
+    const nextTitle = { value: -1 };
+    const nextTitleScale = { value: 1 };
     const blurMaterial = new ShaderMaterial({
       uniforms: { source: { value: glassImage.texture }, blurStep },
       vertexShader: material.vertexShader,
@@ -73,67 +79,116 @@ export function PageTransition({ phase, section, flow: scrollFlow, scrollRef, me
     });
     const backdropMaterial = new ShaderMaterial({
       uniforms: {
-        source: { value: glassImage.texture }, blur: { value: horizontalBlur.texture }, blurStep,
-        ranges: { value: blurRanges },
-        viewSize: material.uniforms.resolution, waveScale: banner.material.uniforms.scale,
-        waveTime: banner.material.uniforms.time, pointer: { value: pointer },
+        source: { value: glassImage.texture }, blur: { value: horizontalBlur.texture }, blurStep, compositeRibbons, chapterProgress, waveTarget, ribbonTintTo, nextTitle, nextTitleScale,
+        projectsReveal,
+        ...banner.ribbonUniforms,
+        ...banner.titleUniforms,
+        viewSize: material.uniforms.resolution,
       },
       vertexShader: material.vertexShader,
       depthTest: false, depthWrite: false,
       fragmentShader: `
         varying vec2 vUv;
         uniform sampler2D source, blur;
-        uniform vec2 blurStep, ranges[${SITE_SECTIONS.length}], viewSize, waveScale, pointer;
-        uniform float waveTime;
+        uniform vec2 blurStep, viewSize;
+        uniform bool compositeRibbons;
+        uniform float chapterProgress, nextTitleScale, projectsReveal;
+        uniform int nextTitle, waveTarget, ribbonTintTo;
+        ${menuNoiseShader}
+        ${chapterWaveShader}
         ${gaussianBlurShader}
         ${menuRibbonShader}
+        ${chapterRibbonFieldShader}
+        ${chapterTitleMaskShader}
+        float softTitleInk(vec2 point, int index, float scale, float edge, float softness) {
+          vec3 mask = titleMask(point, index, scale);
+          float distance = (dot(mask.gb, vec2(255.0, 255.0 / 256.0)) - 128.0) * scale;
+          float softInk = 1.0 - smoothstep(-edge, edge, distance);
+          return mix(mask.r, softInk, smoothstep(0.0, 0.25, softness));
+        }
+
+        vec2 softRibbon(float band, float softness) {
+          vec2 detail = ribbon(band);
+          detail.x = mix(detail.x, 0.10 * exp(-band * band * 1.7), softness);
+          return detail;
+        }
+
         void main() {
-          float blend = 0.0;
-          vec2 bend = vec2(0.0);
-          vec3 waveLight = vec3(0.0);
-          float crestFocus = 0.0;
-          float glassGlow = 0.0;
-          vec3 spillLight = vec3(0.0);
-          for (int i = 0; i < ${SITE_SECTIONS.length}; i++) {
-            vec2 range = ranges[i];
-            float edge = min(vUv.y - range.x, range.y - vUv.y);
-            if (edge <= 0.0) continue;
-            float height = range.y - range.x;
-            float y = vUv.y - (range.x + range.y) * 0.5;
-            vec2 uv = vec2(vUv.x - 0.5, y) * viewSize / waveScale;
-            float reaction = menuRibbonReaction(uv, (vUv * viewSize - pointer) / waveScale, waveTime);
-            vec3 bands = menuRibbonBands(uv, i, i, 0.0, waveTime, reaction);
-            vec3 ribbons = 1.0 - smoothstep(vec3(0.82), vec3(2.35), abs(bands + 0.35));
-            float aroundWaves = 1.0 - (1.0 - ribbons.x) * (1.0 - ribbons.y) * (1.0 - ribbons.z);
-            float centre = 1.0 - smoothstep(0.10, 0.32, abs(y) / height);
-            float feather = smoothstep(0.0, 0.14 * height, edge);
-            blend = max(blend, (centre + (1.0 - centre) * aroundWaves) * feather);
-            // The same traveling ridges act as a local slope in the glass.
-            vec3 ridge = bands + 0.55;
-            float slope = clamp(dot(ridge * exp(-ridge * ridge * 1.6), vec3(1.0)), -0.55, 0.55);
-            float reach = min(96.0, min(viewSize.x, viewSize.y) * 0.15);
-            bend += vec2(0.32, 1.0) * slope * feather * reach / viewSize;
-            float glint = min(1.0, dot(exp(-ridge * ridge * 7.0), vec3(1.0))) * feather;
-            crestFocus = max(crestFocus, glint);
-            vec3 tint = panelLightTint(i);
-            waveLight += tint * glint * 0.23;
-            // A broad light spill follows each crest across the glass below it.
-            vec3 spill = ridge + 0.40;
-            vec3 glow = exp(-spill * spill * 0.85);
-            float illumination = (1.0 - (1.0 - glow.x) * (1.0 - glow.y) * (1.0 - glow.z)) * feather;
-            glassGlow = max(glassGlow, illumination);
-            spillLight += tint * illumination;
-          }
+          float y = vUv.y - 0.5;
+          vec3 bands = chapterRibbons((vUv - 0.5) * viewSize);
+          vec3 ribbons = 1.0 - smoothstep(vec3(0.82), vec3(2.35), abs(bands + 0.35));
+          float aroundWaves = 1.0 - (1.0 - ribbons.x) * (1.0 - ribbons.y) * (1.0 - ribbons.z);
+          float centre = 1.0 - smoothstep(0.10, 0.32, abs(y));
+          float feather = smoothstep(0.0, 0.14, 0.5 - abs(y));
+          float blend = (centre + (1.0 - centre) * aroundWaves) * feather;
+          vec3 ridge = bands + 0.55;
+          float slope = clamp(dot(ridge * exp(-ridge * ridge * 1.6), vec3(1.0)), -0.55, 0.55);
+          float reach = min(96.0, min(viewSize.x, viewSize.y) * 0.15);
+          vec2 bend = vec2(0.32, 1.0) * slope * feather * reach / viewSize;
+          float crestFocus = min(1.0, dot(exp(-ridge * ridge * 7.0), vec3(1.0))) * feather;
+          vec3 spill = ridge + 0.40;
+          vec3 glow = exp(-spill * spill * 0.85);
+          float glassGlow = (1.0 - (1.0 - glow.x) * (1.0 - glow.y) * (1.0 - glow.z)) * feather;
           vec2 glassUv = vUv + bend;
+          vec2 titleUv = vUv;
+          float reveal = chapterProgress;
+          float rimLight = 0.0;
+          float waveBlur = 0.0;
+          if (compositeRibbons && chapterProgress > 0.0 && chapterProgress < 1.0) {
+            float age = chapterWaveAge(chapterProgress, viewSize);
+            float distance = chapterWaveDistance(vUv, viewSize, age);
+            reveal = chapterWaveReveal(distance, age);
+            if (abs(distance) < 0.16) {
+              float shortSide = min(viewSize.x, viewSize.y);
+              vec2 radial = vUv * viewSize;
+              float radius = length(radial);
+              vec3 profile = portalWaveProfile(distance, age, radius / shortSide);
+              rimLight = profile.x;
+              vec2 outward = radial / max(radius, 1.0) * shortSide / viewSize;
+              titleUv += outward * portalWaveRefraction(distance, profile.y);
+              waveBlur = (1.0 - smoothstep(0.0, 0.14, abs(distance)))
+                * smoothstep(0.0, 0.15, age);
+            }
+          }
+          vec3 tint = compositeRibbons
+            ? mix(panelLightTint(waveFrom), panelLightTint(ribbonTintTo), reveal)
+            : chapterRibbonTint();
+          vec3 waveLight = tint * crestFocus * 0.23;
+          vec3 spillLight = tint * glassGlow;
           vec4 glass = texture2D(source, glassUv);
-          if (blend > 0.0) {
-            float localBlur = blend * (1.0 - crestFocus * 0.45);
-            glass = mix(glass, gaussianBlur(blur, glassUv, vec2(0.0, blurStep.y)), localBlur);
+          float localBlur = max(blend * (1.0 - crestFocus * 0.45), waveBlur);
+          if (localBlur > 0.0) {
+            float radius = blurStep.y * (1.0 + 1.15 * waveBlur);
+            glass = mix(glass, gaussianBlur(blur, glassUv, vec2(0.0, radius)), localBlur);
           }
           float reflection = smoothstep(0.015, 0.34, max(max(glass.r, glass.g), glass.b));
           glass.rgb *= 1.0 + glassGlow * 0.45;
           glass.rgb += spillLight * glass.a * (0.13 + 0.14 * reflection);
           glass.rgb += waveLight * glass.a * (0.44 + 0.56 * reflection);
+          if (compositeRibbons) {
+            float waveAlpha = menuRibbonLight(softRibbon(bands.x, waveBlur) + softRibbon(bands.y, waveBlur),
+              softRibbon(bands.z, waveBlur));
+            vec2 titlePoint = (titleUv - 0.5) * viewSize;
+            // Use the warped pixel footprint, as the packed distance jumps at the atlas padding.
+            float footprint = max(length(dFdx(titlePoint)), length(dFdy(titlePoint)));
+            float inkEdge = max(clamp(0.65 * footprint, 0.25, 3.0), 5.0 * waveBlur);
+            float oldInk = section >= 0 ? (1.0 - reveal) * softTitleInk(titlePoint, section, titleScale, inkEdge, waveBlur) : 0.0;
+            float newInk = nextTitle >= 0 ? reveal * softTitleInk(titlePoint, nextTitle, nextTitleScale, inkEdge, waveBlur) : 0.0;
+            float ink = oldInk + newInk;
+            // Hand the lettering to the gallery canvas before the camera moves.
+            ink *= 1.0 - smoothstep(0.055, 0.1, projectsReveal);
+            waveAlpha *= 1.0 - smoothstep(0.0, 0.46, projectsReveal);
+            float visibleInk = ink * (1.0 - waveAlpha);
+            float under = glass.a * (1.0 - waveAlpha) * (1.0 - ink);
+            float alpha = under + visibleInk + waveAlpha;
+            vec3 color = glass.rgb * under + vec3(0.93, 0.92, 0.96) * visibleInk + tint * waveAlpha;
+            float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+            vec3 matte = vec3(luminance * 0.68 + alpha * 0.12);
+            color = mix(color, matte, 0.26 * waveBlur);
+            color += panelTint(waveTarget) * rimLight;
+            alpha = max(alpha, rimLight);
+            glass = vec4(color / max(alpha, 0.0001), alpha);
+          }
           gl_FragColor = glass;
         }`,
     });
@@ -142,10 +197,8 @@ export function PageTransition({ phase, section, flow: scrollFlow, scrollRef, me
     backdropScene.add(backdropQuad);
     const bannerScene = new Scene();
     const scroll = scrollRef.current!;
-    const banners = Array.from(scroll.querySelectorAll<HTMLElement>("[data-wave-banner]"));
-    let rectangles: DOMRect[] = [];
-    let geometryDirty = true;
     let viewWidth = 1, viewHeight = 1;
+    let resizePending = false;
     const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
     scene.add(new Mesh(geometry, material));
     bannerScene.add(new Mesh(geometry, banner.material));
@@ -156,40 +209,41 @@ export function PageTransition({ phase, section, flow: scrollFlow, scrollRef, me
     let bannerTime = 0;
     let current = state.current.phase;
     let notified = false;
+    const titleScale = (width: number, height: number, index: number) => chapterTitleScale(width, height, banner.widths[index]);
     function wake() { if (!document.hidden) renderer.setAnimationLoop(render); }
-    function applyTheme(dt: number) {
-      const reading = current === "background" || current === "assemble";
+    function applyTheme() {
       const field = scrollFlow.current;
-      const ease = preference.matches || current !== "background" ? 1 : 1 - Math.exp(-dt * 9);
-      position += ((preference.matches ? field.section : field.position) - position) * ease;
-      travel += ((preference.matches ? 0 : field.travel) - travel) * ease;
-      separation += ((preference.matches ? 0 : field.separation) - separation) * ease;
-      const index = Math.floor(position);
-      tint.copy(palette[index]).lerp(palette[Math.min(index + 1, palette.length - 1)], position - index);
-      if (current === "assemble") tint.copy(palette[state.current.section]);
-      material.uniforms.transitionTint.value.set(tint.r, tint.g, tint.b);
-      const closing = Math.max(0, position - 2);
-      const weight = Number(reading);
-      material.uniforms.contentFlow.value.set(travel * weight, separation * weight, closing * weight, weight);
+      const entering = current !== "background";
+      const selected = entering ? state.current.section : field.section;
+      const single = entering || preference.matches;
+      const position = single ? selected : field.position;
+      const travel = preference.matches ? 0 : entering ? selected : field.travel;
+      const source = single ? selected : field.lower;
+      const target = single ? source : field.upper;
+      const { uniforms } = material;
+      const progress = source === target ? 0 : field.waveProgress;
+      const tint = palette[progress === 1 ? target : source];
+      uniforms.transitionTint.value.set(tint.r, tint.g, tint.b);
+      uniforms.nextTransitionTint.value.set(palette[target].r, palette[target].g, palette[target].b);
+      uniforms.categoryWaveProgress.value = progress === 1 ? 0 : progress;
+      // Preserve the usual field and palette motion without a mid-transition flute bend.
+      uniforms.contentFlow.value.set(travel, Math.max(0, position - 2), Number(current !== "dismiss"));
     }
     function resizeCanvas() {
       const { width, height } = host.getBoundingClientRect();
       viewWidth = width; viewHeight = height;
-      renderer.setPixelRatio(Math.min(renderResolution(width, height, devicePixelRatio).pixelRatio, width < 640 ? 1 : 1.35));
+      renderer.setPixelRatio(renderResolution(width, height, devicePixelRatio).pixelRatio);
       renderer.setSize(width, height);
-      const ratio = renderer.getPixelRatio();
+      const ratio = chapterGlassRatio(width, height, renderer.getPixelRatio());
       glassImage.setSize(Math.max(1, Math.floor(width * ratio)), Math.max(1, Math.floor(height * ratio)));
-      horizontalBlur.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
+      horizontalBlur.setSize(Math.max(1, Math.ceil(glassImage.width * 0.7)), Math.max(1, Math.ceil(glassImage.height * 0.7)));
       blurStep.value.set(8 / Math.max(1, width), 8 / Math.max(1, height));
       material.uniforms.resolution.value.set(width, height);
       const card = carouselLayout(width, height)[0];
-      banner.material.uniforms.scale.value.set(card.width, card.height);
-      geometryDirty = true;
+      banner.ribbonUniforms.waveScale.value.set(card.width, card.height);
       wake();
     }
-    function measureBanners() { geometryDirty = true; wake(); }
-    function drawGlass(blurBehindBanner: boolean) {
-      if (!blurBehindBanner) { renderer.render(scene, camera); return; }
+    function drawGlass() {
       renderer.setRenderTarget(glassImage);
       renderer.clear();
       renderer.render(scene, camera);
@@ -201,62 +255,79 @@ export function PageTransition({ phase, section, flow: scrollFlow, scrollRef, me
       renderer.render(backdropScene, camera);
     }
     function draw(frame: ReturnType<typeof navigationFrame>) {
+      if (current === "dismiss") return;
       renderer.setViewport(0, 0, viewWidth, viewHeight);
       renderer.clear();
-      if (geometryDirty) {
-        rectangles = banners.map(element => element.getBoundingClientRect());
-        geometryDirty = false;
-      }
-      const entering = current === "title" || current === "assemble";
+      const entering = current !== "background";
+      const field = scrollFlow.current;
+      const selected = entering ? state.current.section : field.section;
+      const single = entering || preference.matches;
+      const from = single ? selected : field.lower;
+      const to = single ? selected : field.upper;
       const { uniforms } = banner.material;
-      uniforms.time.value = bannerTime;
-      if (frame.surfaceOpacity > 0) {
-        const blurBehindBanner = frame.bannerOpacity > 0 && (entering || rectangles.some(rect => rect.bottom > 0 && rect.top < viewHeight));
-        if (blurBehindBanner) rectangles.forEach((rect, index) => {
-          const range = blurRanges[index];
-          if (entering) {
-            if (index === state.current.section) range.set(0, 1);
-            else range.set(2, 2);
-          } else range.set(1 - rect.bottom / viewHeight, 1 - rect.top / viewHeight);
-        });
-        drawGlass(blurBehindBanner);
-      }
-      if (frame.bannerOpacity <= 0) return;
-      uniforms.titleReveal.value = frame.titleReveal;
-      uniforms.bannerOpacity.value = frame.bannerOpacity;
-      rectangles.forEach((rect, index) => {
-        if ((entering && index !== state.current.section) || rect.bottom <= 0 || rect.top >= viewHeight || !rect.width) return;
-        uniforms.section.value = index;
-        const height = entering ? viewHeight : rect.height;
-        const bottom = entering ? viewHeight : rect.bottom;
-        uniforms.size.value.set(viewWidth, height);
-        uniforms.pointer.value.set(pointer.x - viewWidth * 0.5, pointer.y - (viewHeight - bottom + height * 0.5));
-        uniforms.titleScale.value = Math.min(1.05, height * 0.205 / 192, rect.width * 0.84 / banner.widths[index]);
-        renderer.setViewport(0, viewHeight - bottom, viewWidth, height);
+      const waves = banner.ribbonUniforms;
+      waves.waveFrom.value = single ? selected : field.lower;
+      waves.waveTo.value = single ? selected : field.upper;
+      waves.waveBlend.value = single ? 0 : field.blend;
+      waves.waveTime.value = preference.matches ? 0 : bannerTime;
+      waves.wavePointer.value.set(pointer.x - viewWidth * 0.5, pointer.y - viewHeight * 0.5);
+      uniforms.section.value = from;
+      uniforms.titleScale.value = titleScale(viewWidth, viewHeight, from);
+      nextTitle.value = to;
+      nextTitleScale.value = titleScale(viewWidth, viewHeight, to);
+      chapterProgress.value = from === to ? 0 : field.waveProgress;
+      projectsReveal.value = single ? 0 : field.gallery;
+      waveTarget.value = field.waveTarget;
+      ribbonTintTo.value = single ? selected : field.upper;
+      compositeRibbons.value = !entering;
+      if (frame.surfaceOpacity > 0) drawGlass();
+
+      if (entering) {
+        uniforms.titleAssembling.value = Number(current === "assemble" && !frame.done);
+        uniforms.buildTime.value = frame.buildTime;
+        uniforms.surfaceOpacity.value = frame.surfaceOpacity;
+        uniforms.size.value.set(viewWidth, viewHeight);
         renderer.render(bannerScene, camera);
-      });
+      }
+
     }
     function render(now: number) {
       if (document.hidden) { previous = undefined; renderer.setAnimationLoop(null); return; }
+      if (resizePending) {
+        resizePending = false;
+        resizeCanvas();
+      }
       const dt = previous === undefined ? 0 : Math.min((now - previous) / 1000, 0.1);
       previous = now;
       const next = state.current.phase;
       if (next !== current) {
-        if (next === "title") bannerTime = menuWaveClock.current;
+        if (current === "dismiss" && next === "assemble" && !preference.matches) {
+          const { x, y } = menuWavePointer.current;
+          if (x >= 0 && x <= viewWidth && y >= 0 && y <= viewHeight) {
+            pointer.set(x, y);
+            if (!sources[0].active) Object.assign(sources[0], { x: x / viewWidth, y: y / viewHeight, active: true });
+          }
+        }
         current = next; elapsed = 0; notified = false;
       }
-      elapsed += dt;
+      elapsed = current === "dismiss" ? (now - state.current.startedAt) / 1000 : elapsed + dt;
+      if (current === "background" && scrollFlow.current.gallery === 1) {
+        renderer.setAnimationLoop(null);
+        return;
+      }
       const frame = navigationFrame(current, elapsed, preference.matches);
-      applyTheme(dt);
+      applyTheme();
       material.uniforms.buildTime.value = frame.buildTime;
       material.uniforms.surfaceOpacity.value = frame.surfaceOpacity;
+      material.uniforms.assemblyLight.value = frame.assemblyLight;
       const interactive = current !== "dismiss" && !preference.matches;
-      material.uniforms.interactive.value = Number(interactive);
       if (!preference.matches) time += dt;
-      if (!preference.matches) bannerTime += dt;
+      if (current === "dismiss") bannerTime = menuWaveClock.current;
+      else if (!preference.matches) bannerTime += dt;
       material.uniforms.time.value = time;
-      if (current === "background" && !preference.matches) material.uniforms.driftTime.value += dt * (1 - 0.65 * Math.max(0, position - 2));
-      if (interactive && flow.updateMany(dt, sources, material.uniforms.resolution.value.x / material.uniforms.resolution.value.y)) flowTexture.needsUpdate = true;
+      if (current === "background" && !preference.matches) material.uniforms.driftTime.value += dt * (1 - 0.65 * Math.max(0, scrollFlow.current.position - 2));
+      if (interactive && flow.updateMany(dt, sources, viewWidth / viewHeight)) flowTexture.needsUpdate = true;
+      material.uniforms.interactive.value = Number(interactive && flow.hasTrail);
       if (interactive && sources[0].active) {
         pointerTarget.set(sources[0].x * viewWidth, sources[0].y * viewHeight);
         if (pointer.x < 0) pointer.copy(pointerTarget);
@@ -276,18 +347,20 @@ export function PageTransition({ phase, section, flow: scrollFlow, scrollRef, me
     const pointerOut = (event: PointerEvent) => { if (!event.relatedTarget) leave(); };
     const visibility = () => { previous = undefined; if (document.hidden) renderer.setAnimationLoop(null); else wake(); };
     wakeRef.current = wake;
-    resizeCanvas();
-    const initial = navigationFrame(current, 0, preference.matches);
-    material.uniforms.buildTime.value = initial.buildTime;
-    applyTheme(0);
-    draw(initial);
-    const resize = new ResizeObserver(resizeCanvas);
+    if (!document.hidden) {
+      resizeCanvas();
+      const initial = navigationFrame(current, 0, preference.matches);
+      material.uniforms.buildTime.value = initial.buildTime;
+      material.uniforms.assemblyLight.value = initial.assemblyLight;
+      applyTheme();
+      draw(initial);
+    }
+    const resize = new ResizeObserver(() => {
+      resizePending = true;
+      wake();
+    });
     resize.observe(host);
-    const layout = new ResizeObserver(measureBanners);
-    const main = scroll.querySelector("main");
-    if (main) layout.observe(main);
-    banners.forEach(element => { if (element.parentElement) layout.observe(element.parentElement); });
-    scroll.addEventListener("scroll", measureBanners, { passive: true });
+    scroll.addEventListener("scroll", wake, { passive: true });
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerout", pointerOut);
     window.addEventListener("blur", leave);
@@ -296,7 +369,7 @@ export function PageTransition({ phase, section, flow: scrollFlow, scrollRef, me
     return () => {
       wakeRef.current = () => {};
       resize.disconnect(); renderer.setAnimationLoop(null);
-      layout.disconnect(); scroll.removeEventListener("scroll", measureBanners);
+      scroll.removeEventListener("scroll", wake);
       delete scroll.dataset.waveHeaders;
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerout", pointerOut); window.removeEventListener("blur", leave);
       document.removeEventListener("visibilitychange", visibility); preference.removeEventListener("change", wake);
@@ -304,7 +377,21 @@ export function PageTransition({ phase, section, flow: scrollFlow, scrollRef, me
       banner.text.dispose(); banner.material.dispose();
       glassImage.dispose(); horizontalBlur.dispose(); blurMaterial.dispose(); backdropMaterial.dispose();
     };
-  }, [scrollFlow, scrollRef, menuWaveClock]);
+  }
+  useLayoutEffect(() => {
+    if (state.current.phase !== "dismiss" && !document.hidden) return setupRenderer();
+    // The canvas is transparent during dismissal. Let the menu paint its first frame.
+    let dispose: (() => void) | undefined;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => { dispose = setupRenderer(); }, 0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      dispose?.();
+    };
+  }, [scrollFlow, scrollRef, menuWaveClock, menuWavePointer]);
   const idle = phase === "background";
   return <div ref={hostRef} className="page-transition" data-phase={phase} role={idle ? undefined : "status"} aria-hidden={idle || undefined} aria-label={idle ? undefined : "Переход между страницами"} />;
 }

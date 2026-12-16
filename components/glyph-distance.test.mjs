@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { encodeGlyphDistance } from "./glyph-distance.ts";
+import { encodeGlyphDistance, smoothPortalDistance } from "./glyph-distance.ts";
 
 function mask(width, height, filled, pixelRatio = 1) {
   const pixels = new Uint8ClampedArray(width * height * 4);
@@ -40,4 +40,21 @@ test("fractional mask density preserves logical contour distance within packing 
   const sample = mask(12, 12, (x) => x >= 4 && x <= 8, 1.5);
   assert.ok(Math.abs(sample(6, 6).distance + 2.5 / 1.5) <= 1 / 256);
   assert.ok(Math.abs(sample(1, 6).distance - 2.5 / 1.5) <= 1 / 256);
+});
+
+test("portal contours follow fractional coverage without steps at the half-pixel threshold", () => {
+  const width = 32;
+  for (const coverage of [0, 64, 127, 128, 192, 255]) {
+    const pixels = new Uint8ClampedArray(width * width * 4);
+    for (let i = 0; i < width * width; i++) {
+      const x = i % width;
+      pixels[i * 4] = x < 16 ? 0 : x === 16 ? coverage : 255;
+    }
+    encodeGlyphDistance(pixels, width, width, 1);
+    smoothPortalDistance(pixels, width, width);
+    const k = (16 * width + 16) * 4;
+    assert.equal(pixels[k], coverage);
+    const distance = pixels[k + 1] + pixels[k + 2] / 256 - 128;
+    assert.ok(Math.abs(distance - (.5 - coverage / 255)) <= 1 / 256);
+  }
 });

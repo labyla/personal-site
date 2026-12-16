@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import {
   CanvasTexture,
   type Texture,
@@ -23,46 +23,52 @@ import { FLOW_SIZE, PointerFlow } from "./pointer-flow";
 import { createPanelMaterial } from "./panel-material";
 import { SITE_SECTIONS } from "./site-sections";
 import { menuLensShader } from "./menu-lens";
-import { carouselLayout, carouselDestination } from "./menu-carousel";
+import { carouselLayout, carouselDestination, wrapCarouselPosition } from "./menu-carousel";
 import { wavePanelShader } from "./wave-panel";
-import { createWaveBackgroundMaterial, introWaveShader } from "./wave-background";
+import { WATER_OVERSCAN, createWaveBackgroundMaterial, introWaveShader, portalWaveOpticsShader } from "./wave-background";
 import { introSurfaceShader } from "./intro-surface";
-import { menuGrainShader } from "./menu-grain";
-import { renderResolution } from "./render-resolution";
+import { menuNoiseShader } from "./menu-grain";
+import { renderResolution, waterRenderRatio } from "./render-resolution";
+import { liquidTypeShader, roundCoverage } from "./liquid-type";
 import { encodeGlyphDistance } from "./glyph-distance";
-import { MENU_DISMISS_SECONDS } from "./navigation-timeline";
 import { gaussianBlurShader } from "./screen-blur";
+import { menuDismissOpacity } from "./navigation-timeline";
 
-import { PANEL_COUNT, entryVaporProgress, ASSEMBLY_SECONDS, transitionLight, stepEnterHover, entryRevealProgress, INTRO_SECONDS, INTRO_WAVE_SPEED, INTRO_WAVE_TAIL, introDuration, introScrollProgress, stepIntroScroll } from "./loading-timeline";
+import {
+  INTRO_SECONDS, INTRO_WAVE_SPEED, INTRO_WAVE_START, INTRO_WAVE_TAIL,
+  PANEL_COUNT, PORTAL_RIM_TAIL, PORTAL_WAVE_SPEED, entryRevealProgress, entryVaporProgress,
+  introDuration, introIndicatorFrame, introScrollProgress, introWaveGap, portalBackdropEnd,
+  portalWordmarkOpacity, stepEnterHover, stepIntroScroll, transitionLight,
+} from "./loading-timeline";
 
 // Temporarily disabled; retain the original fluted background and assembly path.
 const FLUTED_BACKGROUND_ENABLED = false;
 const PORTAL_CHARGE_SECONDS = 0.48;
 const PORTAL_HOLD_SECONDS = 0.18;
 const PORTAL_PRELUDE_SECONDS = PORTAL_CHARGE_SECONDS + PORTAL_HOLD_SECONDS;
-const PORTAL_WAVE_SPEED = INTRO_WAVE_SPEED * 1.65;
-const WORDMARK_FADE_SECONDS = 0.65;
 const CAROUSEL_IDLE_MS = 1500;
 const CAROUSEL_AUTO_PAUSE_MS = 1000;
 const CAROUSEL_AUTO_STEP_MS = 1500;
 const PANEL_TITLES = SITE_SECTIONS.map(section => section.title);
 
-export type ExperienceStage = "intro" | "assembling" | "entering" | "waiting" | "melting" | "ready";
+export type ExperienceStage = "intro" | "waiting" | "melting" | "ready";
 
-export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro = false, waveClock }: {
+export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro = false, waveClock, wavePointer }: {
   onStageChange: (stage: ExperienceStage) => void;
-  onNavigate: (index: number) => void; active?: boolean; skipIntro?: boolean;
+  onNavigate: (index: number, startedAt: number) => void; active?: boolean; skipIntro?: boolean;
   waveClock: RefObject<number>;
+  wavePointer: RefObject<{ x: number; y: number }>;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
   const enterRef = useRef<HTMLButtonElement>(null);
   const accordionRef = useRef<HTMLElement>(null);
   const activeRef = useRef(active);
   const navigateRef = useRef(onNavigate);
   const wakeRef = useRef<() => void>(() => {});
-  useEffect(() => { activeRef.current = active; navigateRef.current = onNavigate; wakeRef.current(); }, [active, onNavigate]);
+  useLayoutEffect(() => { activeRef.current = active; navigateRef.current = onNavigate; wakeRef.current(); }, [active, onNavigate]);
   const skipIntroRef = useRef(skipIntro);
   useEffect(() => { skipIntroRef.current = skipIntro; wakeRef.current(); }, [skipIntro]);
   const stageRef = useRef(onStageChange);
@@ -74,7 +80,8 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
     const accordion = accordionRef.current;
     const scrollTrack = scrollRef.current;
     const hint = hintRef.current;
-    if (!host || !enterButton || !accordion || !scrollTrack || !hint) return;
+    const progressTrack = progressRef.current;
+    if (!host || !enterButton || !accordion || !scrollTrack || !hint || !progressTrack) return;
     const panelButtons = Array.from(accordion.querySelectorAll("button"));
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     let panelMotion = !motionPreference.matches;
@@ -99,6 +106,8 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
     const backdropTarget = new WebGLRenderTarget(1, 1, {
       depthBuffer: false,
       stencilBuffer: false,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
       type: renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float")
         ? HalfFloatType : UnsignedByteType,
     });
@@ -139,9 +148,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
     const panelRects = Array.from({ length: PANEL_COUNT }, () => new Vector4());
     let activePanel: number | null = null;
     let departing = false;
-    let pressStart = -Infinity;
-    let pressedPanel = -1;
-    const pressPulse = new Float32Array(PANEL_COUNT);
+    let departureStartedAt = 0;
     const sectionProgress = new Float32Array(PANEL_COUNT);
     let carouselPosition = 0;
     let carouselTarget = 0;
@@ -160,13 +167,6 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
 
     const entryBounds = new Vector4();
     const enterBounds = new Vector4();
-    const roundCoverage = (mask: ImageData) => {
-      for (let i = 0; i < mask.data.length; i += 4) {
-        const t = Math.max(0, Math.min(1, (mask.data[i] / 255 - 0.45) / 0.1));
-        mask.data[i] = Math.round(255 * t * t * (3 - 2 * t));
-      }
-    };
-
     const drawWordmark = () => {
       const width = host.clientWidth, height = host.clientHeight;
       texture.dispose();
@@ -326,12 +326,11 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       panelTitles: { value: titleTexture },
       titleAspect: { value: titleAspect },
       menuPosition: { value: 0 },
-      menuChrome: { value: 1 },
+      menuOpacity: { value: 1 },
       wavesTime: { value: 0 },
       introTime: { value: 0 },
       cardPointer: { value: new Vector2(-10000, -10000) },
       panelHover: { value: panelHover },
-      pressPulse: { value: pressPulse },
       panelMotion: { value: Number(panelMotion) },
       panelRadius: { value: 22 },
     };
@@ -341,7 +340,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `
         uniform sampler2D wordmark, enterWordmark, surface, panels, panelTitles, backdrop, menuTexture;
-        uniform float titleAspect[4], wavesTime, introTime, menuPosition, menuChrome;
+        uniform float titleAspect[4], wavesTime, introTime, menuPosition, menuOpacity;
         uniform vec2 cardPointer;
         uniform float accordionReady, menuWaveTime, wordmarkOpacity;
         uniform sampler2D blurredMenuTexture;
@@ -352,30 +351,34 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         uniform vec4 panelRects[${PANEL_COUNT}];
         uniform float sectionProgress[${PANEL_COUNT}];
         uniform float panelHover[${PANEL_COUNT}];
-        uniform float pressPulse[${PANEL_COUNT}];
         uniform float panelMotion, panelRadius;
-        uniform vec2 resolution, viewSize;
+        uniform vec2 resolution;
         varying vec2 vUv;
 
-        ${menuGrainShader}
+        ${menuNoiseShader}
         ${introWaveShader}
+        ${portalWaveOpticsShader}
         ${menuLensShader}
 
         ${introSurfaceShader}
+
+        vec2 waterUv(vec2 sceneUv) {
+          return 0.5 + (sceneUv - 0.5) / ${WATER_OVERSCAN};
+        }
 
         // Both wordmarks refract in the passing front, then regain their exact contour.
         vec2 introTextUv(vec2 uv, float index) {
           if (introTime >= 0.0 && panelMotion > 0.5) {
             float age = introTime - introWaveStart(index);
             float frontDistance = introWaveRadius(uv) - age * ${INTRO_WAVE_SPEED.toFixed(8)};
-            float wake = exp(-pow(frontDistance / 0.12, 2.0)) * smoothstep(0.0, 0.15, age);
-            vec2 radial = (uv - 0.5) * resolution;
-            vec2 direction = radial / max(length(radial), 1.0);
-            vec2 ripple = direction * sin(frontDistance * 32.0)
-              + vec2(-direction.y, direction.x) * sin(frontDistance * 24.0) * 0.25;
-            uv += ripple * wake * min(resolution.x, resolution.y) * 0.02 / resolution;
+            uv = waveTextUv(uv, resolution, vec2(0.5), frontDistance, age);
           }
           return uv;
+        }
+
+        float portalCharge() {
+          float charge = clamp((menuWaveTime + ${PORTAL_PRELUDE_SECONDS}) / ${PORTAL_CHARGE_SECONDS}, 0.0, 1.0);
+          return charge * charge * charge;
         }
 
         vec3 rearEnter(vec2 uv, vec3 base) {
@@ -397,8 +400,8 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
             * amplitude * strength * (1.0 - vapor);
           // Refract the contour with the live fluid backdrop, using its existing
           // clock/pointer field rather than introducing another noise animation.
-          float water = texture2D(backdrop, uv).g;
-          float waterNext = texture2D(backdrop, uv + vec2(5.0) / resolution).g;
+          float water = texture2D(backdrop, waterUv(uv)).g;
+          float waterNext = texture2D(backdrop, waterUv(uv + vec2(5.0) / resolution)).g;
           local -= vec2(water - 0.12, (waterNext - water) * 3.0)
             * min(target.x, target.y) * 0.06 * panelMotion * (1.0 - vapor);
           vec2 source = enterSourceRect.xy + local / target * enterSourceRect.zw;
@@ -419,6 +422,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
           float coverage = mix(mask.r, 1.0 - smoothstep(-softness, softness, d),
             smoothstep(0.0, 0.2, vapor));
           float reveal = introWaveReveal(uv, 1.0) * smoothstep(0.05, 1.0, entryProgress) * pow(1.0 - vapor, 2.0);
+          reveal *= mix(1.0, 0.28, portalCharge());
           vec3 normal = normalize(vec3(-medium.yz * vec2(0.045, 0.028) * strength, 1.0));
           float reflection = dot(normal, normalize(vec3(-0.6, 0.8, 1.1)));
           float broad = 0.5 + 0.5 * sin(local.y / max(target.y, 1.0) * 4.0
@@ -443,22 +447,18 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         }
 
         float portalPressure() {
-          float charge = clamp((menuWaveTime + ${PORTAL_PRELUDE_SECONDS}) / ${PORTAL_CHARGE_SECONDS}, 0.0, 1.0);
-          return charge * charge * charge * (1.0 - smoothstep(0.0, 0.23, menuWaveTime));
+          return portalCharge() * (1.0 - smoothstep(0.0, 0.23, menuWaveTime));
         }
 
         float compressionDiffusion(vec2 uv) {
           return portalPressure() * mix(1.0, 0.52, smoothstep(0.055, 0.70, length(uv - 0.5)));
         }
 
-        vec2 compressedPortalUv(vec2 uv) {
-          float pressure = portalPressure();
-          if (pressure <= 0.0) return uv;
-          vec2 p = uv - 0.5;
-          float radius = 2.0 * length(p);
-          // Carry the pull farther into the backdrop while holding the viewport edges in place.
+        float portalPullFactor(vec2 uv, float pressure) {
+          float radius = 2.0 * length(uv - 0.5);
+          // Pull the outer frame inward as well as folding the liquid near the centre.
           float pull = max(0.0, 1.0 - radius) * (1.0 + 0.28 * radius);
-          return 0.5 + p * (1.0 + 2.1 * pressure * pull * pull);
+          return 1.0 + pressure * (0.25 + 1.85 * pull * pull);
         }
 
         vec3 portalCoreLight(vec2 uv) {
@@ -469,11 +469,15 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
           float rimDistance = (radius - mix(0.29, 0.032, pressure)) / 0.035;
           float closingRim = exp(-rimDistance * rimDistance)
             * pressure * (1.0 - smoothstep(0.0, 0.06, menuWaveTime));
-          float flash = smoothstep(0.0, 0.035, menuWaveTime) * (1.0 - smoothstep(0.04, 0.23, menuWaveTime));
-          float core = exp(-dot(p, p) / 0.006);
           float halo = exp(-dot(p, p) / 0.035);
-          return vec3(0.60, 0.40, 0.84) * (closingRim * 0.25 + pressure * pressure * halo * 0.14)
-            + vec3(0.83, 0.73, 1.0) * flash * (core * 0.72 + halo * 0.16);
+          return vec3(0.60, 0.40, 0.84) * (closingRim * 0.25 + pressure * pressure * halo * 0.14);
+        }
+
+        float portalFlash(vec2 uv) {
+          float pulse = smoothstep(0.0, 0.035, menuWaveTime) * (1.0 - smoothstep(0.055, 0.24, menuWaveTime));
+          vec2 p = (uv - 0.5) * resolution / min(resolution.x, resolution.y);
+          float radiusSquared = dot(p, p);
+          return pulse * (0.62 * exp(-radiusSquared / 0.042) + 0.35 * exp(-radiusSquared / 0.19));
         }
 
         vec3 background(vec2 uv) {
@@ -481,31 +485,27 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
           float reveal = 0.0;
           float lensStrength = 0.0;
           vec2 outward = vec2(0.0);
-          vec2 sampleUv = compressedPortalUv(uv);
+          vec2 sampleUv = 0.5 + (uv - 0.5) * portalPullFactor(uv, portalPressure());
           vec3 coreLight = portalCoreLight(uv);
-          float menuBlur = smoothstep(0.0, 0.35, wordmarkOpacity);
+          float menuBlur = wordmarkOpacity;
           float menuBrightness = 1.0 - 0.14 * wordmarkOpacity;
           if (menuWaveTime >= 0.0) {
             float launch = 0.18 * (1.0 - exp(-menuWaveTime * 15.0))
               * (1.0 - smoothstep(0.35, 1.2, menuWaveTime));
             float distance = introWaveRadius(uv) - (menuWaveTime + launch) * ${PORTAL_WAVE_SPEED.toFixed(8)};
-            float onset = smoothstep(0.0, 0.085, menuWaveTime);
-            reveal = (1.0 - smoothstep(-0.035, 0.035, distance)) * onset;
-            if (distance < -0.16) return lensColor(uv, menuBlur) * menuBrightness + coreLight;
+            reveal = waveReveal(distance, portalWaveOnset(menuWaveTime));
+            if (distance < -${PORTAL_RIM_TAIL}) return lensColor(uv, menuBlur) * menuBrightness + coreLight;
             vec2 radial = (uv - 0.5) * resolution;
             float radius = length(radial);
             float shortSide = min(resolution.x, resolution.y);
             outward = radial / max(radius, 1.0) * shortSide / resolution;
-            float core = exp(-distance * distance / (0.018 * 0.018));
-            float halo = exp(-distance * distance / (0.09 * 0.09));
-            float support = (1.0 - smoothstep(0.10, 0.16, abs(distance))) * onset
-              * smoothstep(0.015, 0.10, radius / shortSide);
-            lensStrength = (1.0 - smoothstep(0.0, 0.12, abs(distance + 0.032))) * support;
-            waveLight = (core * 0.48 + halo * 0.17) * support * (1.0 + 0.72 * exp(-menuWaveTime * 4.5));
-            sampleUv += outward * sin(distance * 30.0) * halo * support * 0.024;
+            vec3 profile = portalWaveProfile(distance, menuWaveTime, radius / shortSide);
+            lensStrength = portalRimStrength(distance, profile.z);
+            waveLight = profile.x;
+            sampleUv += outward * portalWaveRefraction(distance, profile.y);
           }
           vec3 portalLight = coreLight + vec3(0.70, 0.52, 0.93) * waveLight;
-          if (reveal >= 1.0) return portalLensColor(uv, outward, lensStrength, menuBlur) * menuBrightness + portalLight;
+          if (reveal >= 1.0) return portalLensColor(uv, outward, lensStrength, menuBlur, true) * menuBrightness + portalLight;
           float light = mix(0.90, 0.39, introWaveReveal(uv, 1.0));
           float diffusion = compressionDiffusion(uv);
           vec3 base;
@@ -514,16 +514,17 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
             vec2 pixelScale = min(resolution.x, resolution.y) / resolution;
             vec2 normal = radial / max(length(radial), 0.065);
             vec2 footprint = max(abs(normal) * 0.052, vec2(0.015)) * pixelScale;
-            base = radialLensSample(backdrop, sampleUv, normal * pixelScale, footprint, diffusion, 0.0, 0.0);
+            base = radialLensSample(backdrop, waterUv(sampleUv), normal * pixelScale / ${WATER_OVERSCAN},
+              footprint / ${WATER_OVERSCAN}, diffusion, 0.0, 0.0, true);
           } else {
-            base = texture2D(backdrop, sampleUv).rgb;
+            base = texture2D(backdrop, waterUv(sampleUv)).rgb;
           }
           base *= light;
           if (panelMode > 0.5) {
             if (flutedBackgroundEnabled > 0.5) base = texture2D(panels, sampleUv).rgb;
             base = rearEnter(sampleUv, base);
           }
-          if (reveal > 0.0) base = mix(base, portalLensColor(uv, outward, lensStrength, menuBlur) * menuBrightness, reveal);
+          if (reveal > 0.0) base = mix(base, portalLensColor(uv, outward, lensStrength, menuBlur, true) * menuBrightness, reveal);
           return base + portalLight;
         }
 
@@ -538,7 +539,9 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         }
 
         float glyphDistance(vec2 uv) {
-          return sourceDistance(introTextUv(compressedPortalUv(uv), 0.0));
+          float factor = portalPullFactor(uv, portalPressure());
+          vec2 textUv = 0.5 + (uv - 0.5) * factor;
+          return sourceDistance(introTextUv(textUv, 0.0)) / factor;
         }
 
         ${wavePanelShader}
@@ -557,19 +560,21 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
               float halo = exp(-abs(panelDistance) / mix(7.0, 24.0, hover));
               float contour = 1.0 - smoothstep(0.45, 1.3, abs(panelDistance));
               vec3 rimTint = mix(tint, vec3(0.9), 0.25 + shimmer * 0.2);
-              glow += (tint * halo * (0.018 + hover * 0.24 + pressPulse[i] * 0.35)
+              glow += (tint * halo * (0.018 + hover * 0.24)
                 + rimTint * contour * (0.12 + hover * 0.80)) * reveal;
             }
           }
           return glow;
         }
 
-        vec3 readyMenu(vec2 uv) {
+        vec3 readyMenu(vec2 uv, bool showCards) {
           vec2 p = uv * resolution;
           int from = int(floor(menuPosition));
           int to = (from + 1) % ${PANEL_COUNT};
           float blend = smoothstep(0.0, 1.0, fract(menuPosition));
           vec3 tint = mix(panelLightTint(from), panelLightTint(to), blend);
+          vec3 color = vec3(0.008, 0.007, 0.014) + tint * 0.015;
+          if (!showCards) return color + tint * menuWaves(p, from, to, blend).x;
           vec2 samplePoint = p;
           float coverage = 0.0;
           float bevel = 0.0;
@@ -582,114 +587,51 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
             float d = roundBox(local, panel.zw, radius);
             if (d < 1.0) {
               glassPanel = i;
-              coverage = (1.0 - smoothstep(-1.0, 1.0, d)) * menuChrome;
+              coverage = 1.0 - smoothstep(-1.0, 1.0, d);
               bevel = 1.0 - smoothstep(0.0, min(38.0, min(panel.z, panel.w) * 0.3), -d);
               vec2 q = abs(local) - panel.zw + radius;
               vec2 corner = max(q, 0.0);
               vec2 normal = length(corner) > 0.0001 ? sign(local) * normalize(corner)
                 : (q.x > q.y ? vec2(sign(local.x), 0.0) : vec2(0.0, sign(local.y)));
               // Return to the undistorted field at the outer silhouette.
-              samplePoint += normal * bevel * (1.0 - bevel) * 56.0 * menuChrome;
+              samplePoint += normal * bevel * (1.0 - bevel) * 56.0;
               rimLight = bevel * bevel * (0.35 + 0.65 * max(dot(normal, vec2(-0.54, 0.84)), 0.0));
               break;
             }
           }
 
           vec2 wave = menuWaves(samplePoint, from, to, blend);
-          vec3 color = vec3(0.008, 0.007, 0.014) + tint * 0.015;
           color += tint * wave.x;
           if (coverage > 0.0) {
             vec3 glassTint = mix(tint, panelLightTint(glassPanel), 0.22);
-            color += coverage * glassTint * (0.012 + rimLight * 0.23
-              + pressPulse[glassPanel] * 0.16);
+            color += coverage * glassTint * (0.012 + rimLight * 0.23);
             color = mix(color, panelTitle(color, p, glassPanel, glassTint, wave.y, 1.0 - wordmarkOpacity), coverage);
           }
-          return color + panelGlow(p, tint) * menuChrome;
+          return color + panelGlow(p, tint);
         }
 
+        ${liquidTypeShader}
         void main() {
           if (accordionReady > 0.5) {
-            gl_FragColor = vec4(readyMenu(vUv), 1.0);
+            gl_FragColor = vec4(readyMenu(vUv, true), 1.0);
             return;
           }
           if (wordmarkOpacity <= 0.0) {
-            vec3 menu = menuChrome > 0.0 ? lensColor(vUv, 0.0) : readyMenu(vUv);
-            if (menuChrome > 0.0 && menuChrome < 1.0) menu = mix(readyMenu(vUv), menu, menuChrome);
+            vec3 menu = menuOpacity <= 0.0 ? readyMenu(vUv, false) : lensColor(vUv, 0.0);
+            if (menuOpacity > 0.0 && menuOpacity < 1.0) {
+              menu = mix(readyMenu(vUv, false), menu, menuOpacity);
+            }
             gl_FragColor = vec4(menu, 1.0);
             return;
           }
-          vec2 contourStep = 0.75 / resolution;
-          vec3 color = background(vUv);
-          vec3 revealedBackground = color;
-          float distance = glyphDistance(vUv);
-          // Keep shadow sampling continuous: an early return creates a visible
-          // contour on Chrome's derivative-based shader execution.
-          float d = distance;
-          if (distance < 2.0) d = distance * 0.4
-            + (glyphDistance(vUv + vec2(contourStep.x, 0.0))
-            + glyphDistance(vUv - vec2(contourStep.x, 0.0))
-            + glyphDistance(vUv + vec2(0.0, contourStep.y))
-            + glyphDistance(vUv - vec2(0.0, contourStep.y))) * 0.15;
-
-          float liquid = smoothstep(0.0, 0.7, entryProgress);
-          float entrySurface = liquid;
-          float wordmarkFocus = smoothstep(0.0, 0.075, menuWaveTime);
-          float diffusion = compressionDiffusion(vUv) * (1.0 - wordmarkFocus);
-          float feather = 7.0 * diffusion;
-          color += vec3(0.009, 0.014, 0.015) * exp(-pow(max(d, 0.0) / 28.0, 2.0)) * liquid;
-          // Bencho dark preset: Size 230, Bend 100, Fringe 40.
-          float shadowDistance = glyphDistance(vUv + vec2(0.0, 9.0) / resolution);
-          float shadow = (1.0 - smoothstep(-8.0, 26.0, shadowDistance)) * 0.3;
-          if (d > 0.0) color *= 1.0 - shadow * (1.0 - diffusion * 0.65);
-          if (d < 1.0 + feather) {
-            vec2 e = 1.5 / resolution;
-            vec2 slope = vec2(
-              texture2D(surface, vUv + vec2(e.x, e.y)).r + 2.0 * texture2D(surface, vUv + vec2(e.x, 0.0)).r + texture2D(surface, vUv + vec2(e.x, -e.y)).r
-                - texture2D(surface, vUv + vec2(-e.x, e.y)).r - 2.0 * texture2D(surface, vUv - vec2(e.x, 0.0)).r - texture2D(surface, vUv - e).r,
-              texture2D(surface, vUv + vec2(e.x, e.y)).r + 2.0 * texture2D(surface, vUv + vec2(0.0, e.y)).r + texture2D(surface, vUv + vec2(-e.x, e.y)).r
-                - texture2D(surface, vUv + vec2(e.x, -e.y)).r - 2.0 * texture2D(surface, vUv - vec2(0.0, e.y)).r - texture2D(surface, vUv - e).r
-            ) / 4.0;
-            if (entryProgress > 0.0) {
-              vec2 gradient = vec2(glyphDistance(vUv + vec2(e.x, 0.0)) - glyphDistance(vUv - vec2(e.x, 0.0)),
-                glyphDistance(vUv + vec2(0.0, e.y)) - glyphDistance(vUv - vec2(0.0, e.y))) / 3.0;
-              slope = mix(slope, -gradient * 0.18 * exp(min(d, 0.0) / 16.0), liquid);
-            }
-            vec3 medium = introSurface(vUv);
-            slope += medium.yz * 0.012 * entrySurface;
-            vec2 normal = normalize(vec3(-slope * 8.0, 1.0)).xy;
-            float radius = 230.0 / 2.0;
-            float bevel = min(radius, max(22.0, radius * 0.36));
-            float t = clamp(-d / bevel, 0.0, 1.0);
-            float edge = pow(1.0 - t, 2.4);
-            vec2 p = vUv * resolution;
-            vec2 centre = mix(resolution * 0.5, p, liquid);
-            vec2 magnified = centre + (p - centre) / 1.1;
-            vec2 offset = normal * edge * bevel * 1.1;
-            offset *= 1.0 - entrySurface * 0.65;
-            vec2 q = (magnified + offset) / resolution;
-            vec2 fringe = offset * 0.4 / resolution;
-            fringe *= 1.0 - entrySurface * 0.95;
-            vec3 glass = vec3(background(q + fringe).r, background(q).g, background(q - fringe).b);
-            // The foreground transmits most of the rear metal, with a fine
-            // neutral silver rim and the same travelling surface reflections.
-            glass = mix(glass, background(q) * 0.72 + vec3(0.028)
-              + vec3(0.09) * medium.x, entrySurface);
-            vec2 lightDirection = normalize(vec2(-0.55, 0.85));
-            float rim = smoothstep(0.0, 1.6, -d) * (1.0 - smoothstep(1.6, 4.5, -d));
-            float lit = max(dot(normal, lightDirection), 0.0);
-            float far = max(dot(normal, -lightDirection), 0.0);
-            float light = rim * (0.18 + 0.75 * lit) + rim * far * 0.22 + edge * 0.08;
-            light *= (1.0 - entrySurface * 0.55) * (1.0 - diffusion * 0.58);
-            glass = clamp(glass * 1.08 + light, 0.0, 1.0);
-            float aa = max(0.75, fwidth(distance) * 0.75) + feather;
-            float coverage = entryProgress <= 0.0 ? texture2D(wordmark, vUv).r : 1.0 - smoothstep(-aa, aa, d);
-            color = mix(color, glass, coverage);
+          if (introTime >= 0.0 && introTime <= ${INTRO_WAVE_START} && flutedBackgroundEnabled < 0.5) {
+            gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+            return;
           }
-          float contourGlow = exp(-pow(d / 1.6, 2.0)) * 0.75
-            + exp(-pow(d / 7.0, 2.0)) * 0.22;
-          color += vec3(0.065, 0.068, 0.075) * contourGlow * entrySurface
-            * (1.0 - diffusion * 0.72 + wordmarkFocus * 0.65);
-          gl_FragColor = vec4(mix(revealedBackground, color, introWaveReveal(vUv, 0.0) * wordmarkOpacity), 1.0);
+          vec3 revealedBackground = background(vUv);
+          vec3 color = liquidType(vUv, revealedBackground);
+          vec3 composite = mix(revealedBackground, color, introWaveReveal(vUv, 0.0) * wordmarkOpacity);
+          gl_FragColor = vec4(mix(composite, vec3(1.0, 0.94, 1.0), portalFlash(vUv)), 1.0);
           // Match Bencho: its optical arithmetic outputs display RGB directly.
         }`,
       depthTest: false,
@@ -710,6 +652,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
     const blurScene = new Scene();
     const horizontalBlur = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false });
     const verticalBlur = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false });
+    const introTargets = [backdropTarget, horizontalBlur, verticalBlur];
     const blurUniforms = { source: { value: menuTarget.texture }, stepUv: { value: new Vector2() } };
     const blurMaterial = new ShaderMaterial({
       uniforms: blurUniforms,
@@ -730,58 +673,67 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
     let lastBackdropTime = -1;
     let lastBackdropMotion = -1;
     let lastBackdropIntro = -2;
+    let blackFrame = false;
     const lastBackdropPointer = new Vector2(-10000, -10000);
+    const drawMenu = (blur: boolean) => {
+      uniforms.accordionReady.value = 1;
+      // Keep the destination texture out of its own pass.
+      uniforms.menuTexture.value = titleTexture;
+      renderer.setRenderTarget(menuTarget);
+      renderer.render(scene, camera);
+      if (blur) {
+        const spread = 2.65;
+        blurUniforms.source.value = menuTarget.texture;
+        blurUniforms.stepUv.value.set(spread / width, 0);
+        renderer.setRenderTarget(horizontalBlur);
+        renderer.render(blurScene, camera);
+        blurUniforms.source.value = horizontalBlur.texture;
+        blurUniforms.stepUv.value.set(0, spread / height);
+        renderer.setRenderTarget(verticalBlur);
+        renderer.render(blurScene, camera);
+        uniforms.blurredMenuTexture.value = verticalBlur.texture;
+      }
+      uniforms.menuTexture.value = menuTarget.texture;
+      uniforms.accordionReady.value = 0;
+    };
     const renderFrame = () => {
-      if (stage !== "ready" && (backdropDirty || lastBackdropIntro !== uniforms.introTime.value
+      const blackIntro = !FLUTED_BACKGROUND_ENABLED && stage === "intro" && uniforms.introTime.value <= INTRO_WAVE_START;
+      if (blackIntro && blackFrame) return;
+      blackFrame = blackIntro;
+      const showsBackdrop = stage !== "ready"
+        && (stage !== "melting" || uniforms.menuWaveTime.value <= backdropEnd);
+      if (showsBackdrop && (backdropDirty || lastBackdropIntro !== uniforms.introTime.value
         || lastBackdropTime !== uniforms.wavesTime.value || lastBackdropMotion !== uniforms.panelMotion.value
         || !lastBackdropPointer.equals(uniforms.cardPointer.value))) {
         renderer.setRenderTarget(backdropTarget);
         renderer.render(backdropScene, camera);
-        renderer.setRenderTarget(null);
         backdropDirty = false;
         lastBackdropTime = uniforms.wavesTime.value;
         lastBackdropMotion = uniforms.panelMotion.value;
         lastBackdropIntro = uniforms.introTime.value;
         lastBackdropPointer.copy(uniforms.cardPointer.value);
       }
-      if (panelScene && panelTarget && buildStart !== undefined) {
+      if (showsBackdrop && panelScene && panelTarget && started) {
         renderer.setRenderTarget(panelTarget);
         renderer.render(panelScene, camera);
-        renderer.setRenderTarget(null);
       }
-      if (stage === "melting" || (stage === "ready" && uniforms.menuChrome.value > 0)) {
-        uniforms.accordionReady.value = 1;
-        // Never bind a render target as a sampler while drawing into it.
-        uniforms.menuTexture.value = backdropTarget.texture;
-        renderer.setRenderTarget(menuTarget);
-        renderer.render(scene, camera);
-        if (stage === "melting" && uniforms.menuWaveTime.value >= 0) {
-          const spread = 2.65 * uniforms.wordmarkOpacity.value;
-          blurUniforms.source.value = menuTarget.texture;
-          blurUniforms.stepUv.value.set(spread / width, 0);
-          renderer.setRenderTarget(horizontalBlur);
-          renderer.render(blurScene, camera);
-          blurUniforms.source.value = horizontalBlur.texture;
-          blurUniforms.stepUv.value.set(0, spread / height);
-          renderer.setRenderTarget(verticalBlur);
-          renderer.render(blurScene, camera);
-          uniforms.blurredMenuTexture.value = verticalBlur.texture;
-        }
-        renderer.setRenderTarget(null);
-        uniforms.menuTexture.value = menuTarget.texture;
-        uniforms.accordionReady.value = 0;
-      }
+      const portalVisible = stage === "melting" && uniforms.menuWaveTime.value >= 0;
+      if (portalVisible || (stage === "ready" && uniforms.menuOpacity.value > 0)) drawMenu(portalVisible);
+      renderer.setRenderTarget(null);
       renderer.render(scene, camera);
     };
     let width = 0, height = 0;
-    let start: number | undefined;
     let introSeconds = INTRO_SECONDS;
+    let enterStageStart = INTRO_WAVE_START + introWaveGap(16, 9);
+    let displayedIntroTime = 0;
+    let progressPercent = 0;
     let menuWaveSeconds = 0;
+    let backdropEnd = Infinity;
     let scrollProgress = 0;
     let scrollTarget = 0;
     let introComplete = false;
     let attentionStart: number | undefined;
-    let buildStart: number | undefined;
+    let started = false;
     let splitStart: number | undefined;
     let enterRequested = false;
     let enterHovered = false;
@@ -790,6 +742,19 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
     let prepared = false;
     let pointerInside = false;
     let previousFrame: number | undefined;
+    let selectedPanel = -1;
+    const layoutMenu = () => {
+      uniforms.menuPosition.value = wrapCarouselPosition(carouselPosition);
+      carouselLayout(width, height, carouselPosition).forEach((rect, index) => {
+        panelRects[index].set(rect.x, rect.y, rect.width / 2, rect.height / 2);
+        const style = panelButtons[index].style;
+        style.left = `${rect.x - rect.width / 2}px`;
+        style.top = `${height - rect.y - rect.height / 2}px`;
+        style.width = `${rect.width}px`;
+        style.height = `${rect.height}px`;
+      });
+      layoutDirty = false;
+    };
     const changeStage = (next: ExperienceStage) => {
       stage = next;
       if (next === "waiting" && !introComplete) {
@@ -803,8 +768,11 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         uniforms.wordmark.value = uniforms.enterWordmark.value = uniforms.surface.value = titleTexture;
         for (const mask of [texture, enterTexture, surfaceTexture]) mask.dispose();
         for (const mask of [canvas, enterCanvas, surfaceCanvas]) mask.width = mask.height = 1;
+        uniforms.backdrop.value = uniforms.blurredMenuTexture.value = uniforms.menuTexture.value = titleTexture;
+        for (const target of introTargets) target.dispose();
       }
       host.dataset.stage = next;
+      if (next === "waiting") progressTrack.setAttribute("aria-valuetext", "ENTER доступна, 100%");
       enterButton.disabled = next !== "waiting";
       enterButton.setAttribute("aria-hidden", String(next !== "waiting"));
       panelButtons.forEach((button) => {
@@ -818,10 +786,12 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       if (!activeRef.current) {
         departing = false;
         postponeAutoStep(performance.now());
+        renderer.setAnimationLoop(null);
+        return;
       }
       panelMotion = !motionPreference.matches;
       uniforms.panelMotion.value = Number(panelMotion);
-      if (!document.hidden && activeRef.current) renderer.setAnimationLoop(animate);
+      if (!document.hidden) renderer.setAnimationLoop(animate);
     };
     wakeRef.current = wake;
     const scrub = () => {
@@ -855,8 +825,9 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         postponeAutoStep(performance.now());
         if (Math.abs(carouselDestination(index, carouselTarget) - carouselTarget) > 0.01
           || Math.abs(carouselPosition - carouselTarget) > 0.04) { centerPanel(index); return; }
-        departing = true; pressStart = performance.now(); pressedPanel = index;
-        wake(); navigateRef.current(index);
+        departing = true;
+        departureStartedAt = performance.now();
+        wake(); navigateRef.current(index, departureStartedAt);
       };
       const key = (event: KeyboardEvent) => {
         const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
@@ -864,7 +835,7 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         if (direction) {
           event.preventDefault();
           postponeAutoStep(performance.now());
-          const next = ((Math.round(carouselTarget) + direction) % PANEL_COUNT + PANEL_COUNT) % PANEL_COUNT;
+          const next = wrapCarouselPosition(Math.round(carouselTarget) + direction);
           panelButtons[next].focus({ preventScroll: true });
         }
       };
@@ -923,12 +894,16 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
     host.addEventListener("pointercancel", dragUp);
     host.addEventListener("wheel", wheel, { passive: false });
     host.dataset.stage = "intro";
-    const resize = new ResizeObserver(() => {
+    let resizePending = false;
+    const resizeCanvas = () => {
       const nextWidth = host.clientWidth, nextHeight = host.clientHeight;
       if (!nextWidth || !nextHeight || (nextWidth === width && nextHeight === height)) return;
       if (dragStart && (width < 640) !== (nextWidth < 640)) dragUp();
       width = nextWidth; height = nextHeight;
+      blackFrame = false;
       introSeconds = introDuration(width, height);
+      enterStageStart = INTRO_WAVE_START + introWaveGap(width, height);
+      displayedIntroTime = -1;
       const quality = renderResolution(width, height, window.devicePixelRatio);
       maskRatio = quality.maskRatio;
       renderer.setPixelRatio(quality.pixelRatio);
@@ -939,21 +914,21 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       panelMaterial?.uniforms.resolution.value.set(width, height);
       renderer.setSize(width, height);
       menuTarget.setSize(Math.max(1, Math.round(width * quality.pixelRatio)), Math.max(1, Math.round(height * quality.pixelRatio)));
-      horizontalBlur.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
-      verticalBlur.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
       panelTarget?.setSize(Math.round(width * quality.pixelRatio), Math.round(height * quality.pixelRatio));
-      // Narrow views fit a full CSS-resolution water pass within the old 1080p half-size budget.
-      const backdropRatio = Math.max(0.5, Math.min(1, Math.sqrt(960 * 540 / (width * height))));
-      backdropTarget.setSize(Math.ceil(width * backdropRatio), Math.ceil(height * backdropRatio));
-      backdropDirty = true;
       layoutDirty = true;
       menuWaveSeconds = (Math.hypot(width, height) / (2 * Math.min(width, height)) + INTRO_WAVE_TAIL) / PORTAL_WAVE_SPEED;
-      host.dataset.layout = width < 640 ? "vertical" : "horizontal";
       const panelRadius = width >= 960 ? Math.min(28, Math.max(22, width * 0.017)) : 22;
       uniforms.panelRadius.value = panelRadius;
       accordion.style.setProperty("--panel-radius", `${panelRadius}px`);
       // The finished accordion never samples the intro masks again.
       if (stage !== "ready" && !skipIntroRef.current) {
+        horizontalBlur.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+        verticalBlur.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+        // Keep water samples beyond the viewport available during the pull.
+        const backdropRatio = waterRenderRatio(width, height, quality.pixelRatio, WATER_OVERSCAN);
+        backdropTarget.setSize(Math.ceil(width * backdropRatio), Math.ceil(height * backdropRatio));
+        backdropDirty = true;
+        backdropEnd = portalBackdropEnd(width, height);
         drawWordmark();
         uniforms.entryRect.value.copy(entryBounds);
         enterButton.style.left = `${entryBounds.x}px`;
@@ -964,6 +939,9 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       } else if (skipIntroRef.current) {
         glyphsReady = true;
       }
+    };
+    const resize = new ResizeObserver(() => {
+      resizePending = true;
       wake();
     });
     let disposed = false;
@@ -973,9 +951,11 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
     const move = (event: PointerEvent) => {
       if (splitStart === undefined) return;
       pointerTarget.set(event.clientX, height - event.clientY);
-      wake();
-      const rect = host.getBoundingClientRect();
-      panelMaterial?.uniforms.pointer.value.set((event.clientX - rect.left) / rect.width, 1 - (event.clientY - rect.top) / rect.height);
+      if (panelMotion || panelMaterial) wake();
+      if (panelMaterial) {
+        const rect = host.getBoundingClientRect();
+        panelMaterial.uniforms.pointer.value.set((event.clientX - rect.left) / rect.width, 1 - (event.clientY - rect.top) / rect.height);
+      }
       pointerInside = true;
     };
     const leave = () => { pointerInside = false; pointerTarget.set(-10000, -10000); };
@@ -985,41 +965,64 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       }
     };
     window.addEventListener("pointermove", moveDuringDismissal, { passive: true });
-    {
-      host.addEventListener("pointerenter", move);
-      host.addEventListener("pointermove", move);
-      host.addEventListener("pointerleave", leave);
-    }
+    host.addEventListener("pointerenter", move);
+    host.addEventListener("pointermove", move);
+    host.addEventListener("pointerleave", leave);
     let enterTransform = "";
     const animate = (now: number) => {
       if (!activeRef.current) { renderer.setAnimationLoop(null); return; }
+      if (resizePending) {
+        resizePending = false;
+        resizeCanvas();
+      }
       if (!glyphsReady) return;
       if (skipIntroRef.current && stage !== "ready") {
-        start = now - 10000; buildStart = now - 10000; splitStart = now - 10000;
+        started = true;
+        splitStart = now - 10000;
         sectionProgress.fill(1);
-        carouselLayout(width, height).forEach((rect, i) => panelRects[i].set(rect.x, rect.y, rect.width / 2, rect.height / 2));
         uniforms.panelMode.value = uniforms.entryProgress.value = uniforms.entryVapor.value = 1;
         changeStage("ready");
       }
       panelMotion = !motionPreference.matches;
       uniforms.panelMotion.value = Number(panelMotion);
       if (!prepared) {
-        // Upload textures and compile active paths before starting the visible clock.
+        if (layoutDirty) layoutMenu();
+        // Warm the offscreen passes while the intro still precedes activation.
+        if ((stage === "intro" || stage === "waiting") && panelMotion) {
+          const targets = [menuTarget, horizontalBlur, verticalBlur];
+          for (const target of targets) {
+            target.scissor.set(0, 0, 1, 1);
+            target.scissorTest = true;
+          }
+          drawMenu(true);
+          for (const target of targets) target.scissorTest = false;
+        }
         renderFrame();
         prepared = true;
         return;
       }
       const dt = previousFrame === undefined ? 0 : (now - previousFrame) / 1000;
       previousFrame = now;
-      const dismissal = departing ? Math.min(1, Math.max(0, (now - pressStart) / (MENU_DISMISS_SECONDS * 1000))) : 0;
-      uniforms.menuChrome.value = 1 - dismissal * dismissal * (3 - 2 * dismissal);
-      if (start === undefined) {
-        start = now;
-        buildStart = now;
-      }
+      uniforms.menuOpacity.value = departing ? menuDismissOpacity((now - departureStartedAt) / 1000, !panelMotion) : 1;
+      started = true;
       if (splitStart === undefined && !introComplete) {
         scrollProgress = stepIntroScroll(scrollProgress, scrollTarget, dt, !panelMotion, introSeconds);
         hint.style.opacity = String(1 - Math.min(1, scrollProgress / 0.08));
+        const time = scrollProgress * introSeconds;
+        if (time !== displayedIntroTime) {
+          displayedIntroTime = time;
+          const { first, second, step } = introIndicatorFrame(time, enterStageStart, introSeconds);
+          progressTrack.style.setProperty("--labyla-to-enter", String(first));
+          progressTrack.style.setProperty("--enter-to-ready", String(second));
+          const percent = Math.round(scrollProgress * 100);
+          if (progressTrack.dataset.step !== step || percent !== progressPercent) {
+            progressPercent = percent;
+            progressTrack.dataset.step = step;
+            progressTrack.setAttribute("aria-valuenow", String(percent));
+            const label = step === "enter" ? "ENTER" : step === "labyla" ? "labyla" : "Начало";
+            progressTrack.setAttribute("aria-valuetext", `${label}, ${percent}%`);
+          }
+        }
       }
       const scrollTime = scrollProgress * introSeconds;
       const elapsed = splitStart === undefined ? scrollTime : scrollTime + (now - splitStart) / 1000;
@@ -1027,101 +1030,80 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         const next = scrollProgress >= 1 ? "waiting" : "intro";
         if (stage !== next) changeStage(next);
       }
-      if (buildStart !== undefined) {
-        const buildTime = splitStart === undefined ? scrollTime : introSeconds;
-        if (stage === "assembling" && buildTime >= ASSEMBLY_SECONDS) changeStage("entering");
-        uniforms.entryProgress.value = entryRevealProgress(buildTime, FLUTED_BACKGROUND_ENABLED);
-        if (enterRequested && splitStart === undefined) {
-          splitStart = now;
-          sectionProgress.fill(1);
-          changeStage("melting");
+      const buildTime = splitStart === undefined ? scrollTime : introSeconds;
+      uniforms.entryProgress.value = entryRevealProgress(buildTime, FLUTED_BACKGROUND_ENABLED);
+      if (enterRequested && splitStart === undefined) {
+        splitStart = now;
+        sectionProgress.fill(1);
+        changeStage("melting");
+      }
+      const sinceActivation = splitStart === undefined ? undefined : (now - splitStart) / 1000;
+      uniforms.entryVapor.value = entryVaporProgress(sinceActivation === undefined ? undefined : sinceActivation - PORTAL_PRELUDE_SECONDS);
+      if (splitStart === undefined) {
+        hover = stepEnterHover(hover.value, hover.velocity, stage === "waiting" && enterHovered, dt);
+        uniforms.entryHover.value = Math.max(0, Math.min(1, hover.value));
+        const sx = 1 + hover.value * 0.045 + hover.velocity * 0.001;
+        const sy = 1 + hover.value * 0.045 - hover.velocity * 0.001;
+        uniforms.entryScale.value.set(sx, sy);
+        const transform = `translate(-50%, -50%) scale(${sx}, ${sy})`;
+        if (transform !== enterTransform) {
+          enterTransform = transform;
+          enterButton.style.transform = transform;
         }
-        const sinceActivation = splitStart === undefined ? undefined : (now - splitStart) / 1000;
-        uniforms.entryVapor.value = entryVaporProgress(sinceActivation);
-        if (splitStart === undefined) {
-          hover = stepEnterHover(hover.value, hover.velocity, stage === "waiting" && enterHovered, dt);
-          uniforms.entryHover.value = Math.max(0, Math.min(1, hover.value));
-          const sx = 1 + hover.value * 0.045 + hover.velocity * 0.001;
-          const sy = 1 + hover.value * 0.045 - hover.velocity * 0.001;
-          uniforms.entryScale.value.set(sx, sy);
-          const transform = `translate(-50%, -50%) scale(${sx}, ${sy})`;
-          if (transform !== enterTransform) {
-            enterTransform = transform;
-            enterButton.style.transform = transform;
-          }
+      }
+      const revealTime = (sinceActivation ?? 0) - PORTAL_PRELUDE_SECONDS;
+      if (panelMaterial) {
+        panelMaterial.uniforms.buildTime.value = buildTime;
+        panelMaterial.uniforms.assemblyLight.value = transitionLight(buildTime);
+      }
+      uniforms.panelMode.value = 1;
+      const easing = panelMotion ? 1 - Math.exp(-Math.min(dt, 0.1) * 7) : 1;
+      for (let i = 0; i < PANEL_COUNT; i++) {
+        const target = departing ? panelHover[i] : Number(stage === "ready" && activePanel === i);
+        panelHover[i] = Math.abs(target - panelHover[i]) < 0.0001 ? target
+          : panelHover[i] + (target - panelHover[i]) * easing;
+      }
+      if (stage === "ready") {
+        const focused = document.activeElement;
+        const keyboardFocus = accordion.contains(focused) && focused?.matches(":focus-visible");
+        if (!panelMotion || departing || dragStart || keyboardFocus) {
+          postponeAutoStep(now);
+        } else if (autoStepStart === undefined && now >= nextAutoStepAt && carouselPosition === carouselTarget) {
+          autoStepStart = now;
+          carouselTarget += 1;
         }
-        const revealTime = (sinceActivation ?? 0) - PORTAL_PRELUDE_SECONDS;
-        if (panelMaterial) {
-          panelMaterial.uniforms.buildTime.value = buildTime;
-          panelMaterial.uniforms.assemblyLight.value = transitionLight(buildTime);
+      }
+      let nextPosition = !panelMotion ? carouselTarget
+        : carouselPosition + (carouselTarget - carouselPosition) * (1 - Math.exp(-Math.min(dt, 0.1) * 8));
+      if (autoStepStart !== undefined) {
+        const progress = Math.min(1, (now - autoStepStart) / CAROUSEL_AUTO_STEP_MS);
+        const eased = progress * progress * (3 - 2 * progress);
+        nextPosition = carouselTarget - 1 + eased;
+        if (progress === 1) {
+          autoStepStart = undefined;
+          nextAutoStepAt = now + CAROUSEL_AUTO_PAUSE_MS;
         }
-        uniforms.panelMode.value = 1;
-        const easing = panelMotion ? 1 - Math.exp(-Math.min(dt, 0.1) * 7) : 1;
-        for (let i = 0; i < PANEL_COUNT; i++) {
-          const pulseTime = (now - pressStart) / 450;
-          pressPulse[i] = panelMotion && i === pressedPanel && pulseTime >= 0 && pulseTime < 1 ? Math.sin(pulseTime * Math.PI) * (1 - pulseTime) : 0;
-          const target = departing ? panelHover[i] : Number(stage === "ready" && activePanel === i);
-          const value = Math.abs(target - panelHover[i]) < 0.0001 ? target
-            : panelHover[i] + (target - panelHover[i]) * easing;
-          if (value !== panelHover[i]) {
-            panelHover[i] = value;
-            layoutDirty = true;
-          }
-
-        }
-        if (stage === "ready") {
-          const focused = document.activeElement;
-          const keyboardFocus = accordion.contains(focused) && focused?.matches(":focus-visible");
-          if (!panelMotion || departing || dragStart || keyboardFocus) {
-            postponeAutoStep(now);
-          } else if (autoStepStart === undefined && now >= nextAutoStepAt && carouselPosition === carouselTarget) {
-            autoStepStart = now;
-            carouselTarget += 1;
-          }
-        }
-        let nextPosition = !panelMotion ? carouselTarget
-          : carouselPosition + (carouselTarget - carouselPosition) * (1 - Math.exp(-Math.min(dt, 0.1) * 8));
-        if (autoStepStart !== undefined) {
-          const progress = Math.min(1, (now - autoStepStart) / CAROUSEL_AUTO_STEP_MS);
-          const eased = progress * progress * (3 - 2 * progress);
-          nextPosition = carouselTarget - 1 + eased;
-          if (progress === 1) {
-            autoStepStart = undefined;
-            nextAutoStepAt = now + CAROUSEL_AUTO_PAUSE_MS;
-          }
-        }
-        if (nextPosition !== carouselPosition) {
-          carouselPosition = Math.abs(nextPosition - carouselTarget) < 0.0001 ? carouselTarget : nextPosition;
-          layoutDirty = true;
-        }
-        if (layoutDirty) {
-          uniforms.menuPosition.value = ((carouselPosition % PANEL_COUNT) + PANEL_COUNT) % PANEL_COUNT;
-          const sections = carouselLayout(width, height, carouselPosition);
-          for (let i = 0; i < PANEL_COUNT; i++) {
-            const rect = sections[i];
-            panelRects[i].set(rect.x, rect.y, rect.width / 2, rect.height / 2);
-            const button = panelButtons[i];
-            button.style.left = `${rect.x - rect.width / 2}px`;
-            button.style.top = `${height - rect.y - rect.height / 2}px`;
-            button.style.width = `${rect.width}px`;
-            button.style.height = `${rect.height}px`;
-            const selection = autoStepStart === undefined ? carouselTarget : carouselPosition;
-            const centered = ((Math.round(selection) % PANEL_COUNT) + PANEL_COUNT) % PANEL_COUNT === i;
-            button.setAttribute("aria-current", String(centered));
-            button.setAttribute("aria-description", centered ? "Открыть раздел" : "Переместить в центр");
-            const open = panelHover[i];
-            const padding = width >= 960 ? Math.min(36, Math.max(18, width * 0.0215)) : 18;
-            button.style.setProperty("--panel-open", String(open));
-            button.style.setProperty("--panel-padding", `${padding}px`);
-          }
-          layoutDirty = false;
-        }
-        if (stage === "melting") {
-          uniforms.menuWaveTime.value = revealTime;
-          const fade = Math.max(0, (revealTime - menuWaveSeconds) / WORDMARK_FADE_SECONDS);
-          if (!panelMotion || fade >= 1) changeStage("ready");
-          else uniforms.wordmarkOpacity.value = 1 - fade * fade * (3 - 2 * fade);
-        }
+      }
+      if (nextPosition !== carouselPosition) {
+        carouselPosition = Math.abs(nextPosition - carouselTarget) < 0.0001 ? carouselTarget : nextPosition;
+        layoutDirty = true;
+      }
+      if (layoutDirty) layoutMenu();
+      const selection = autoStepStart === undefined ? carouselTarget : carouselPosition;
+      const nextSelection = wrapCarouselPosition(Math.round(selection));
+      if (selectedPanel !== nextSelection) {
+        selectedPanel = nextSelection;
+        panelButtons.forEach((button, index) => {
+          const centered = index === selectedPanel;
+          button.setAttribute("aria-current", String(centered));
+          button.setAttribute("aria-description", centered ? "Открыть раздел" : "Переместить в центр");
+        });
+      }
+      if (stage === "melting") {
+        uniforms.menuWaveTime.value = revealTime;
+        const opacity = portalWordmarkOpacity(revealTime - menuWaveSeconds);
+        if (!panelMotion || opacity === 0) changeStage("ready");
+        else uniforms.wordmarkOpacity.value = opacity;
       }
       if (panelMaterial && flow && flowTexture) {
         const pointer = panelMaterial.uniforms.pointer.value;
@@ -1137,6 +1119,8 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       if (panelMotion) uniforms.wavesTime.value += Math.min(dt, 0.1);
       waveClock.current = uniforms.wavesTime.value;
       uniforms.cardPointer.value.lerp(pointerTarget, panelMotion ? 1 - Math.exp(-Math.min(dt, 0.1) * 8) : 1);
+      wavePointer.current.x = uniforms.cardPointer.value.x;
+      wavePointer.current.y = uniforms.cardPointer.value.y;
       const noticeTime = attentionStart === undefined ? -1 : (now - attentionStart) / 1400;
       uniforms.entryAttention.value = panelMotion && stage === "waiting" && noticeTime >= 0 && noticeTime < 1
         ? Math.sin(noticeTime * Math.PI) ** 2 : 0;
@@ -1152,8 +1136,6 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
         renderer.setAnimationLoop(null);
       } else {
         const pause = hiddenAt === undefined ? 0 : performance.now() - hiddenAt;
-        if (start !== undefined) start += pause;
-        if (buildStart !== undefined) buildStart += pause;
         if (splitStart !== undefined) splitStart += pause;
         if (attentionStart !== undefined) attentionStart += pause;
         hiddenAt = undefined;
@@ -1192,18 +1174,17 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       material.dispose();
       menuTarget.dispose();
       blurMaterial.dispose();
-      horizontalBlur.dispose();
-      verticalBlur.dispose();
+      for (const target of introTargets) target.dispose();
       panelMaterial?.dispose();
       panelTarget?.dispose();
       flowTexture?.dispose();
       backdropMaterial.dispose();
-      backdropTarget.dispose();
       texture.dispose();
       enterTexture.dispose();
       surfaceTexture.dispose();
       titleTexture.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     };
   }, []);
@@ -1216,16 +1197,19 @@ export function GlassIntro({ onStageChange, onNavigate, active = true, skipIntro
       <span>SCROLL DOWN TO REVEAL</span>
       <span className="intro-scroll-line" aria-hidden="true" />
     </div>
+    <div ref={progressRef} className="intro-progress" data-step="start"
+      role="progressbar" aria-label="Прогресс раскрытия интро"
+      aria-valuenow={0} aria-valuetext="Начало, 0%">
+      <span className="intro-progress-dot" aria-hidden="true" />
+      <span className="intro-progress-link" aria-hidden="true" />
+      <span className="intro-progress-dot" data-milestone="enter" aria-hidden="true" />
+      <span className="intro-progress-link" data-to="ready" aria-hidden="true" />
+      <span className="intro-progress-dot" aria-hidden="true" />
+    </div>
     <main ref={accordionRef} className="accordion-controls" aria-label="Основной контент" aria-hidden="true">
       {PANEL_TITLES.map((title, index) => (
         <button key={index} className="accordion-panel" style={{ "--card-color": SITE_SECTIONS[index].color } as React.CSSProperties} type="button" disabled aria-hidden="true"
-          aria-label={title}>
-          <span className="panel-chrome" aria-hidden="true">
-            <span className="panel-body">
-              <span className="panel-title">{title}</span>
-            </span>
-          </span>
-        </button>
+          aria-label={title} />
       ))}
     </main>
     <button ref={enterRef} className="enter-button" type="button" disabled aria-hidden="true" aria-label="Enter site" />

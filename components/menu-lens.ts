@@ -1,3 +1,14 @@
+const radialLensProfileShader = `
+  // Match the identity slope at the join, then flatten and fold the source.
+  float lensFold(float t) {
+    return t + t * t * (0.25 - 0.7 * t);
+  }
+
+  float portalRimStrength(float distance, float support) {
+    return (1.0 - smoothstep(0.0, 0.12, abs(distance + 0.032))) * support;
+  }
+`;
+
 // Wide-lens sampling inspired by the Warp Carousel: a folded source strip,
 // channel-dependent magnification and a widening footprint at the outer edges.
 export const menuLensShader = `
@@ -16,10 +27,7 @@ export const menuLensShader = `
     return mix(sharp, softSample(blurredMenuTexture, uv, footprint, 0.0), focusBlur);
   }
 
-  // Match the identity slope at the join, then flatten and fold the source.
-  float lensFold(float t) {
-    return t + t * t * (0.25 - 0.7 * t);
-  }
+  ${radialLensProfileShader}
 
   float lensDispersion(float t) {
     return smoothstep(0.2, 1.0, t);
@@ -32,6 +40,7 @@ export const menuLensShader = `
     float start = vertical ? 0.30 : 0.25;
     float t = clamp((abs(p.x) - start) / (0.5 - start), 0.0, 1.0);
     if (t <= 0.0) {
+      if (blur >= 1.0) return textureLod(blurredMenuTexture, screenUv, 0.0).rgb;
       vec3 sharp = textureLod(menuTexture, screenUv, 0.0).rgb;
       if (blur <= 0.0) return sharp;
       return mix(sharp, textureLod(blurredMenuTexture, screenUv, 0.0).rgb, blur);
@@ -53,10 +62,11 @@ export const menuLensShader = `
     return color * (1.0 + split * 0.2);
   }
 
-  vec3 radialLensSample(sampler2D sourceTexture, vec2 uv, vec2 outward, vec2 footprint, float t, float blur, float rimBlur) {
+  vec3 radialLensSample(sampler2D sourceTexture, vec2 uv, vec2 outward, vec2 footprint, float t, float blur, float rimBlur, bool prism) {
     // Turn the carousel's folded strip along the radial normal of the wave.
     vec2 source = uv - outward * (t - lensFold(t)) * 0.20;
     float softness = pow(t, 1.5);
+    if (!prism) return softSample(sourceTexture, source, footprint * softness, rimBlur * softness);
     float split = lensDispersion(t);
     vec3 color;
     for (int ch = 0; ch < 3; ch++) {
@@ -69,9 +79,9 @@ export const menuLensShader = `
     return color * (1.0 + split * 0.2);
   }
 
-  vec3 portalLensColor(vec2 uv, vec2 outward, float t, float blur) {
+  vec3 portalLensColor(vec2 uv, vec2 outward, float t, float blur, bool prism) {
     if (t <= 0.0) return lensColor(uv, blur);
-    vec3 color = radialLensSample(menuTexture, uv, outward, outward * 0.024, t, blur, 4.5);
+    vec3 color = radialLensSample(menuTexture, uv, outward, outward * 0.024, t, blur, 4.5, prism);
     if (t >= 0.42) return color;
     return mix(lensColor(uv, blur), color, smoothstep(0.0, 0.42, t));
   }
