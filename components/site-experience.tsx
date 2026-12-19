@@ -9,7 +9,7 @@ import type { NavigationPhase } from "./navigation-timeline";
 import { Portfolio } from "./portfolio";
 import {
   CHAPTER_SNAP_IDLE_MS, CHAPTER_SNAP_SECONDS, CHAPTER_WHEEL_SECONDS,
-  chapterScrollIntent, chapterScrollStop, chapterSnapEasing, chapterSnapTarget, chapterWheelEasing, scrollSteps,
+  aboutFrame, chapterScrollIntent, chapterScrollStop, chapterSnapEasing, chapterSnapTarget, chapterWheelEasing, scrollSteps,
   restorePortfolioScroll, type PortfolioScrollPosition,
   portfolioFlow, portfolioVisibility, sectionFromHash,
 } from "./portfolio-navigation";
@@ -107,6 +107,7 @@ export function SiteExperience() {
   useLayoutEffect(() => {
     const scroll = scrollRef.current!;
     const chapters = SITE_SECTIONS.map((_, i) => getChapter(i)!);
+    const copy = scroll.querySelectorAll<HTMLElement>(".about-copy");
     const content = scroll.querySelector("main")!;
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     let lenis: Lenis | undefined;
@@ -126,6 +127,10 @@ export function SiteExperience() {
       const layers = portfolioFlow(top, distance, backward);
       flow.current = layers;
       gallery.current?.(layers.gallery);
+      const frame = aboutFrame(layers.about, preference.matches);
+      copy.forEach((block, index) => {
+        block.ariaHidden = String(index !== frame.copyIndex);
+      });
       if (layers.section === visibleSection) return;
       visibleSection = layers.section;
       chapters.forEach((chapter, index) => {
@@ -192,7 +197,8 @@ export function SiteExperience() {
       const target = chapterScrollIntent(delta, lenis.targetScroll, rendered, distance);
       sustained = target === lenis.targetScroll;
       if (sustained) return;
-      const portal = portfolioFlow((rendered + target) / 2, distance).gallery > 0;
+      const middle = portfolioFlow((rendered + target) / 2, distance);
+      const portal = middle.gallery > 0 || middle.about > 0;
       // Keep advancing through the easing tail while input presses against the stop.
       const speed = CHAPTER_WHEEL_SECONDS * distance / (scrollSteps * .52 * Math.abs(target - rendered));
       let lastTime = 0, progress = 0;

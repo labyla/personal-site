@@ -1,5 +1,6 @@
 import { ShaderMaterial, type Vector2 } from "three";
 import { INTRO_WAVE_SPEED, INTRO_PAUSE_SECONDS, INTRO_WAVE_TAIL, INTRO_WAVE_COUNT, INTRO_WAVE_START, PORTAL_RIM_TAIL, PORTAL_WAVE_SPEED, WAVE_REVEAL_FEATHER } from "./loading-timeline";
+import { crestThreadsShader } from "./wave-panel";
 import { menuGrainShader } from "./menu-grain";
 
 export const WATER_OVERSCAN = 1.4;
@@ -111,6 +112,7 @@ export function createWaveBackgroundMaterial(uniforms: {
       uniform float wavesTime, panelMotion, introTime;
       ${menuGrainShader}
       ${introWaveShader}
+      ${crestThreadsShader}
       void main() {
         if (introTime >= 0.0 && introTime <= ${INTRO_WAVE_START}) {
           gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
@@ -133,6 +135,8 @@ export function createWaveBackgroundMaterial(uniforms: {
             float age = introTime - introWaveStart(float(i));
             float distance = waveRadius - age * ${INTRO_WAVE_SPEED.toFixed(8)};
             vec3 pulse = waterPulse(distance, age, radius, wavesTime, float(i));
+            float threads = crestThreads(distance * 5.0, dot(p, vec2(7.0, 5.0)) + wavesTime * 0.23);
+            pulse.xy *= 0.90 + threads * 0.32;
             crests += pulse.x;
             illumination += pulse.y;
             refraction += pulse.z;

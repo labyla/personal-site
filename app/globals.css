@@ -275,7 +275,41 @@ body {
   line-height: 1;
   letter-spacing: -0.035em;
 }
-.portfolio-scroll[data-wave-headers] .chapter-banner h2 { color: transparent; }
+.portfolio-scroll[data-wave-headers] .chapter-banner h2,
+.chapter--about:has(.about-copy[aria-hidden="false"]) .chapter-banner h2 { color: transparent; }
+.portfolio-scroll[data-wave-headers] .about-copy,
+.portfolio-scroll .about-copy[aria-hidden="true"] { opacity: 0; }
+.portfolio-scroll .about-copy :is(h3, p) {
+  font-weight: 700;
+  letter-spacing: normal;
+  color: #edeaf5;
+}
+.portfolio-scroll .about-copy h3 {
+  /* Keep WHAT INTERESTS ME inside the 900px lettering texture. */
+  font-size: min(7.5vw, 11dvh, 76px);
+  line-height: 1;
+}
+.about-copy {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.about-copy h3 {
+  margin: 0;
+  font-size: min(9.4vw, 11dvh);
+  line-height: 1.05;
+  letter-spacing: -.045em;
+}
+.about-copy p {
+  margin: min(2.6dvh, 24px) auto 0;
+  width: min(85%, 31ch);
+  font-size: clamp(16px, min(4.5vw, 3.6dvh), 32px);
+  line-height: 1.35;
+  text-wrap: balance;
+  color: #d7d2e4;
+}
 .projects-carousel {
   position: absolute;
   inset: 0;

@@ -1,12 +1,15 @@
 "use client";
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { Color, DataTexture, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget } from "three";
+import { CanvasTexture, Color, DataTexture, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderer, WebGLRenderTarget } from "three";
 import { createPanelMaterial } from "./panel-material";
 import { navigationFrame, type NavigationPhase } from "./navigation-timeline";
 import { FLOW_SIZE, PointerFlow } from "./pointer-flow";
 import { chapterGlassRatio, renderResolution } from "./render-resolution";
-import type { portfolioFlow } from "./portfolio-navigation";
+import { aboutAbsorptionShader } from "./about-absorption";
+import { paintCopy } from "./about-lettering";
+import { aboutLightShader } from "./about-light";
+import { aboutFrame, chapterBeamEdge, type portfolioFlow } from "./portfolio-navigation";
 import { SITE_SECTIONS } from "./site-sections";
 import { carouselLayout } from "./menu-carousel";
 import { chapterRibbonFieldShader, chapterTitleMaskShader, chapterTitleScale, createChapterBannerMaterial } from "./chapter-banner-material";
@@ -61,6 +64,13 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
     const blurStep = { value: new Vector2() };
     const compositeRibbons = { value: false };
     const chapterProgress = { value: 0 };
+    const ink = { value: null as CanvasTexture | null };
+    const inkScale = { value: new Vector2() };
+    const beams = { value: new Vector4() };
+    const surfacing = { value: false };
+    material.uniforms.beams = beams;
+    material.uniforms.waveScale = banner.ribbonUniforms.waveScale;
+    material.uniforms.waveTime = banner.ribbonUniforms.waveTime;
     const projectsReveal = { value: 0 };
     const waveTarget = { value: 0 };
     const ribbonTintTo = { value: 0 };
@@ -80,7 +90,7 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
     const backdropMaterial = new ShaderMaterial({
       uniforms: {
         source: { value: glassImage.texture }, blur: { value: horizontalBlur.texture }, blurStep, compositeRibbons, chapterProgress, waveTarget, ribbonTintTo, nextTitle, nextTitleScale,
-        projectsReveal,
+        projectsReveal, surfacing, beams, ink, inkScale,
         ...banner.ribbonUniforms,
         ...banner.titleUniforms,
         viewSize: material.uniforms.resolution,
@@ -98,8 +108,15 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
         ${chapterWaveShader}
         ${gaussianBlurShader}
         ${menuRibbonShader}
+        ${aboutLightShader}
         ${chapterRibbonFieldShader}
         ${chapterTitleMaskShader}
+        vec3 aboutTitleGlyph(vec2 point) {
+          return titleMask(point * viewSize, 0, titleScale);
+        }
+        #define CHAPTER_COPY
+        ${aboutAbsorptionShader}
+
         float softTitleInk(vec2 point, int index, float scale, float edge, float softness) {
           vec3 mask = titleMask(point, index, scale);
           float distance = (dot(mask.gb, vec2(255.0, 255.0 / 256.0)) - 128.0) * scale;
@@ -107,29 +124,33 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
           return mix(mask.r, softInk, smoothstep(0.0, 0.25, softness));
         }
 
-        vec2 softRibbon(float band, float softness) {
-          vec2 detail = ribbon(band);
-          detail.x = mix(detail.x, 0.10 * exp(-band * band * 1.7), softness);
-          return detail;
-        }
-
         void main() {
+          vec3 beamLight = vec3(0.);
+          vec3 glassResponse = vec3(0.);
+          float edge = 0., strands = 0.;
+          if (beams.y > 0.) {
+            beamLight = aboutLight(vUv - .5, waveScale / viewSize, viewSize.x / viewSize.y,
+              waveTime, beams.x, beams.z, edge, strands, glassResponse);
+          }
           float y = vUv.y - 0.5;
-          vec3 bands = chapterRibbons((vUv - 0.5) * viewSize);
-          vec3 ribbons = 1.0 - smoothstep(vec3(0.82), vec3(2.35), abs(bands + 0.35));
+          vec2 point = (vUv - 0.5) * viewSize;
+          vec3 bands = chapterRibbons(point);
+          float visibility = 1. - beams.y;
+          vec3 ribbons = visibility * (1.0 - smoothstep(vec3(0.82), vec3(2.35), abs(bands + 0.35)));
           float aroundWaves = 1.0 - (1.0 - ribbons.x) * (1.0 - ribbons.y) * (1.0 - ribbons.z);
           float centre = 1.0 - smoothstep(0.10, 0.32, abs(y));
           float feather = smoothstep(0.0, 0.14, 0.5 - abs(y));
           float blend = (centre + (1.0 - centre) * aroundWaves) * feather;
           vec3 ridge = bands + 0.55;
-          float slope = clamp(dot(ridge * exp(-ridge * ridge * 1.6), vec3(1.0)), -0.55, 0.55);
+          float slope = clamp(dot(ridge * exp(-ridge * ridge * 1.6), vec3(visibility)), -0.55, 0.55);
           float reach = min(96.0, min(viewSize.x, viewSize.y) * 0.15);
           vec2 bend = vec2(0.32, 1.0) * slope * feather * reach / viewSize;
-          float crestFocus = min(1.0, dot(exp(-ridge * ridge * 7.0), vec3(1.0))) * feather;
+          float crestFocus = min(1.0, dot(exp(-ridge * ridge * 7.0), vec3(visibility))) * feather;
           vec3 spill = ridge + 0.40;
-          vec3 glow = exp(-spill * spill * 0.85);
+          vec3 glow = visibility * exp(-spill * spill * 0.85);
           float glassGlow = (1.0 - (1.0 - glow.x) * (1.0 - glow.y) * (1.0 - glow.z)) * feather;
-          vec2 glassUv = vUv + bend;
+          vec2 glassUv = vUv + bend
+            + glassResponse.xy * reach * .19 / viewSize;
           vec2 titleUv = vUv;
           float reveal = chapterProgress;
           float rimLight = 0.0;
@@ -157,6 +178,7 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
           vec3 spillLight = tint * glassGlow;
           vec4 glass = texture2D(source, glassUv);
           float localBlur = max(blend * (1.0 - crestFocus * 0.45), waveBlur);
+          localBlur *= 1. - .68 * beams.y;
           if (localBlur > 0.0) {
             float radius = blurStep.y * (1.0 + 1.15 * waveBlur);
             glass = mix(glass, gaussianBlur(blur, glassUv, vec2(0.0, radius)), localBlur);
@@ -166,27 +188,44 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
           glass.rgb += spillLight * glass.a * (0.13 + 0.14 * reflection);
           glass.rgb += waveLight * glass.a * (0.44 + 0.56 * reflection);
           if (compositeRibbons) {
-            float waveAlpha = menuRibbonLight(softRibbon(bands.x, waveBlur) + softRibbon(bands.y, waveBlur),
-              softRibbon(bands.z, waveBlur));
+            vec2 back, front;
+            menuRibbonLayers(bands, point.x / waveScale.x, waveTime, waveBlur, 0.0, back, front);
+            float waveAlpha = menuRibbonLight(back, front);
+            vec3 waveColor = tint * waveAlpha;
+            float beamAlpha = min(1., max(beamLight.r, max(beamLight.g, beamLight.b)));
+            waveAlpha = mix(waveAlpha, beamAlpha, beams.y);
+            waveColor = mix(waveColor, beamLight, beams.y);
             vec2 titlePoint = (titleUv - 0.5) * viewSize;
             // Use the warped pixel footprint, as the packed distance jumps at the atlas padding.
             float footprint = max(length(dFdx(titlePoint)), length(dFdy(titlePoint)));
             float inkEdge = max(clamp(0.65 * footprint, 0.25, 3.0), 5.0 * waveBlur);
-            float oldInk = section >= 0 ? (1.0 - reveal) * softTitleInk(titlePoint, section, titleScale, inkEdge, waveBlur) : 0.0;
+            float oldInk = section >= 0 ? (1.0 - reveal) * softTitleInk(titlePoint, section, titleScale,
+              inkEdge, waveBlur) : 0.0;
             float newInk = nextTitle >= 0 ? reveal * softTitleInk(titlePoint, nextTitle, nextTitleScale, inkEdge, waveBlur) : 0.0;
-            float ink = oldInk + newInk;
+            if (section == 0 && beams.x >= .5) oldInk = 0.;
+            float chapterInk = oldInk + newInk;
             // Hand the lettering to the gallery canvas before the camera moves.
-            ink *= 1.0 - smoothstep(0.055, 0.1, projectsReveal);
-            waveAlpha *= 1.0 - smoothstep(0.0, 0.46, projectsReveal);
-            float visibleInk = ink * (1.0 - waveAlpha);
-            float under = glass.a * (1.0 - waveAlpha) * (1.0 - ink);
+            chapterInk *= 1.0 - smoothstep(0.055, 0.1, projectsReveal);
+            float galleryFade = 1.0 - smoothstep(0.0, 0.46, projectsReveal);
+            waveAlpha *= galleryFade;
+            float visibleInk = chapterInk * (1.0 - waveAlpha);
+            float under = glass.a * (1.0 - waveAlpha) * (1.0 - chapterInk);
             float alpha = under + visibleInk + waveAlpha;
-            vec3 color = glass.rgb * under + vec3(0.93, 0.92, 0.96) * visibleInk + tint * waveAlpha;
+            vec3 color = glass.rgb * under + vec3(0.93, 0.92, 0.96) * visibleInk + waveColor * galleryFade;
             float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
             vec3 matte = vec3(luminance * 0.68 + alpha * 0.12);
             color = mix(color, matte, 0.26 * waveBlur);
             color += panelTint(waveTarget) * rimLight;
             alpha = max(alpha, rimLight);
+            if (section == 0 && (surfacing || beams.x < .5) && beams.y > 0.) {
+              vec3 background = glass.rgb * glass.a * (1. - waveAlpha) + waveColor;
+              vec3 title = absorbText(vUv - .5, background, glassResponse, edge, strands,
+                surfacing ? beams.x : absorption(beams.x), viewSize.x / viewSize.y, true);
+              color = mix(color, title, beams.y);
+            } else if (beams.w > 0.) {
+              color = absorbText(vUv - .5, color, glassResponse, edge, strands,
+                absorption(beams.x), viewSize.x / viewSize.y, false);
+            }
             glass = vec4(color / max(alpha, 0.0001), alpha);
           }
           gl_FragColor = glass;
@@ -197,6 +236,13 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
     backdropScene.add(backdropQuad);
     const bannerScene = new Scene();
     const scroll = scrollRef.current!;
+    const blocks = scroll.querySelectorAll<HTMLElement>(".about-copy");
+    const textures: CanvasTexture[] = [];
+    function clearCopy() {
+      textures.forEach(texture => texture.dispose());
+      textures.length = 0;
+      ink.value = null;
+    }
     let viewWidth = 1, viewHeight = 1;
     let resizePending = false;
     const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -232,6 +278,7 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
     function resizeCanvas() {
       const { width, height } = host.getBoundingClientRect();
       viewWidth = width; viewHeight = height;
+      clearCopy();
       renderer.setPixelRatio(renderResolution(width, height, devicePixelRatio).pixelRatio);
       renderer.setSize(width, height);
       const ratio = chapterGlassRatio(width, height, renderer.getPixelRatio());
@@ -260,6 +307,20 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
       renderer.clear();
       const entering = current !== "background";
       const field = scrollFlow.current;
+      const pose = aboutFrame(entering ? 0 : field.about, preference.matches);
+      surfacing.value = pose.surfacing;
+      applyTheme();
+      const index = pose.copyIndex;
+      beams.value.set(pose.lightPhase, pose.beamMix, chapterBeamEdge(pose, viewWidth / viewHeight), Number(index >= 0));
+      if (index >= 0) {
+        if (!textures[index]) {
+          const canvas = document.createElement("canvas");
+          const [w, h] = paintCopy(canvas, blocks[index], Math.min(devicePixelRatio, 2));
+          inkScale.value.set(viewWidth / w, viewHeight / h);
+          textures[index] = new CanvasTexture(canvas);
+        }
+        ink.value = textures[index];
+      }
       const selected = entering ? state.current.section : field.section;
       const single = entering || preference.matches;
       const from = single ? selected : field.lower;
@@ -268,7 +329,7 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
       const waves = banner.ribbonUniforms;
       waves.waveFrom.value = single ? selected : field.lower;
       waves.waveTo.value = single ? selected : field.upper;
-      waves.waveBlend.value = single ? 0 : field.blend;
+      waves.waveBlend.value = single ? 0 : from === 0 ? field.waveProgress : field.blend;
       waves.waveTime.value = preference.matches ? 0 : bannerTime;
       waves.wavePointer.value.set(pointer.x - viewWidth * 0.5, pointer.y - viewHeight * 0.5);
       uniforms.section.value = from;
@@ -316,7 +377,6 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
         return;
       }
       const frame = navigationFrame(current, elapsed, preference.matches);
-      applyTheme();
       material.uniforms.buildTime.value = frame.buildTime;
       material.uniforms.surfaceOpacity.value = frame.surfaceOpacity;
       material.uniforms.assemblyLight.value = frame.assemblyLight;
@@ -352,7 +412,6 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
       const initial = navigationFrame(current, 0, preference.matches);
       material.uniforms.buildTime.value = initial.buildTime;
       material.uniforms.assemblyLight.value = initial.assemblyLight;
-      applyTheme();
       draw(initial);
     }
     const resize = new ResizeObserver(() => {
@@ -374,6 +433,7 @@ export function PageTransition({ phase, section, startedAt, flow: scrollFlow, sc
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerout", pointerOut); window.removeEventListener("blur", leave);
       document.removeEventListener("visibilitychange", visibility); preference.removeEventListener("change", wake);
       material.dispose(); geometry.dispose(); flowTexture.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
+      clearCopy();
       banner.text.dispose(); banner.material.dispose();
       glassImage.dispose(); horizontalBlur.dispose(); blurMaterial.dispose(); backdropMaterial.dispose();
     };

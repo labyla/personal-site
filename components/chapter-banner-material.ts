@@ -133,9 +133,8 @@ export function createChapterBannerMaterial(vertexShader: string) {
 
       void main() {
         vec2 p = (vUv - 0.5) * size;
-        vec3 bands = chapterRibbons(p);
-        vec2 back = ribbon(bands.x) + ribbon(bands.y);
-        vec2 front = ribbon(bands.z);
+        vec2 back, front;
+        menuRibbonLayers(chapterRibbons(p), p.x / waveScale.x, waveTime, 0.0, 0.0, back, front);
         float ink = titleAssembling > 0.5 ? assemblingTitle()
           : titleInk(p, section, titleScale);
         vec3 silver = vec3(0.93, 0.92, 0.96);

@@ -5,3 +5,29 @@
 - The owner asked for smooth continuous movement and a clear visual focus on the centred menu card, with subdued side headings.
 - The owner requested only the infinite card gallery with fixed optics in Projects, using existing works and titles. Use edge-to-edge cards with slightly delayed drag, automatic nearest-card centering on release, click-to-center and centered click-to-open. Use original 3:4 portraits with soft optical magnification, preserving spectral trails, opening impulse and wave into a cinematic fullscreen cover followed by a freely scrolling dark editorial project page with a looping GIF without controls, unnumbered headings, one reversible wave changing full compositions from Overview through static image scenes, then a scroll-driven wave into the next work. Keep the Projects banner, followed by a scroll-driven gallery stop through J in both directions, with the gallery visible through all glass letters of PROJECTS and moving more slowly than the title. Exit directly into Experience as the chapter wave replaces the shrinking Projects letters. Center a logo or fallback title on each flat brand colour. Keep it stationary as the wave fills the screen. No floating title. Use native pointer with glass Focus, Open and Drag hint. Use the Ilse Marrow video only for comparison.
 - The owner wants continuous chapter scrolling in both directions. Discard excess input at each stop and accept fresh events immediately on arrival. Keep enlarged PROJECTS contours smooth.
+- For ABOUT ME the owner chose three adjacent gaps from the motion study. Use the site's actual foreground line, straighten it slightly as it approaches and split it into two. Keep the study's motion without overlaying a separate scene. Center text alone without panels. Use temporary examples about identity, interests and approach.
+- Keep wave crests slightly open by default throughout the intro, menu, transitions and chapters.
+- Move all three waves toward the viewer as they merge, with both motions starting and finishing together. The opening progressively covers the fixed ABOUT ME title with liquid glass inside. Extend strands to the viewport edges. Keep text fixed and reveal it as the lower crest moves up to become the next upper crest and a new wave arrives from below.
+- Match the lines in the interactive three-gap study exactly, including their curves, widths and glow.
+- Anchor the study strands to the live foreground crest so the opening grows from the existing line. Keep the site's rear waves.
+- Zoom into the foreground and straighten it gradually at the same time before it opens.
+- The current About Me transition is unsatisfactory. Explore interactions with background lines on a separate page.
+- Owner prefers Нырок in /about-lab and wants a visible cause for the text reveal.
+- For the six About Lab studies use only existing background lines, without extra visual elements.
+- Owner chose «За волной» as a base and wants a light beam passing through all waves to reveal the text. Reference shows a concentrated white-violet highlight following the strands.
+- Owner selected «Встречные» (two opposing beams) from the six About Lab light transitions.
+- Keep the background visible continuously during the opposing beams transition and make it react to both light beams.
+- During the first About scroll strongly dim the background except for regions responding to light. Reveal the text as the beams move apart, without a central flash.
+- Owner prefers even light diffusion with no visible boundary around beams.
+- Owner requested combining Проявка and Жидкое стекло for the About Lab text reveal.
+- Each of the three About blocks should visibly emerge from light, first in the lab.
+- About Lab uses Поглощение throughout. Main uses Поглощение on entry and exit for all three blocks. Headings and descriptions use uppercase Arial Bold like the banners without outlines. Keep outer glow during light passes. Beams turn inside the screen and stay lit between blocks. ABOUT ME uses Поглощение on main. Dim resting glass during copy. After last copy restore ABOUT ME, then use the chapter wave to change title and palette to PROJECTS. No moving gaps or rim. Waves and beams light the glass like the cursor.
+- Owner wants fewer lines with brighter waves covering the entire heading and paragraph during both directions of absorption.
+- Owner wants a separate Experience lab like About Lab. The central line thins into a path with points marking career stages.
+- Experience Lab preserves the existing wave geometry. Scrolling moves the path to center each point. Compare three motion variants with four invented placeholder stages. Leave the main site unchanged.
+- Owner selected Инерция for Experience Lab and wants the waves to zoom in like About Me.
+- Owner chose Инерция for Experience Lab and wants a wave close-up similar to About Me.
+- Experience Lab: strong About Me dive on entry with central thread retained. Keep zoom, background parallax and inertia between stages. Replace old modes with three close-up concepts, all with inertia.
+- Owner selected Погружение for Experience Lab. Reduce zoom intensity and add the Projects edge effect during zoom.
+- Experience Lab should use About Me style lighting. Stages glow faintly and brighten when active.
+- Experience stages use light alone without rings, with a white core and orange falloff on nearby wave strands.

@@ -1,5 +1,7 @@
 // Flute profile adapted from shaders 4.0.6 (MIT; docs/SHADERS_LICENSE.txt).
 import { ShaderMaterial, type Texture, Vector2, Vector3 } from "three";
+import { aboutLightShader } from "./about-light";
+import { menuRibbonShader } from "./wave-panel";
 import { menuGrainShader } from "./menu-grain";
 import { chapterWaveShader } from "./wave-background";
 
@@ -57,7 +59,8 @@ export function createPanelMaterial(flowTexture: Texture) {
         void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `
         varying vec2 vUv;
-        uniform vec2 resolution;
+        uniform vec2 resolution, waveScale;
+        uniform float waveTime;
         uniform float buildTime, assemblyLight, time, driftTime, coverMode, interactive;
         uniform float wavesTime, surfaceOpacity;
         uniform vec3 transitionTint, nextTransitionTint;
@@ -67,6 +70,18 @@ export function createPanelMaterial(flowTexture: Texture) {
         ${menuGrainShader}
         ${chapterWaveShader}
         ${fluteAssemblyShader}
+        ${menuRibbonShader}
+        ${aboutLightShader}
+        float aboutFlow(vec2 uv, float dim) {
+          float x;
+          vec3 bands, power, d, response;
+          aboutField(uv - .5, waveScale / resolution, resolution.x / resolution.y, waveTime,
+            beams.x, beams.z, x, bands, power, d, response);
+          vec3 ridge = bands + .55;
+          vec3 glow = exp(-ridge * ridge * 1.6);
+          float waves = max(glow.x, max(glow.y, glow.z));
+          return beams.y * mix(.18 * waves * (1. - dim), 1., 1. - beamShade(response.z));
+        }
         float liquid(vec2 uv) {
           vec2 e = vec2(1.0 / 128.0);
           float density = texture2D(flowField, uv).r
@@ -113,6 +128,9 @@ export function createPanelMaterial(flowTexture: Texture) {
             vec2 fringe = offset / size * 0.61 * 0.5;
             vec3 flow = vec3(assemblyLight);
             if (coverMode < 0.5 || interactive > 0.5) flow = max(flow, vec3(liquid(uv + fringe), liquid(uv), liquid(uv - fringe)));
+            // Light the same refracted glass as the cursor, even when the pointer is idle.
+            float dim = .78 * beams.y * smoothstep(.02, .65, beams.x);
+            if (coverMode > .5 && beams.y > 0.) flow = max(flow, vec3(aboutFlow(uv, dim)));
             float fade = smoothstep(-5.0, 5.0, dot(refracted, tangent));
             vec3 cyan = mix(vec3(0.0, 0.92, 0.95), vec3(0.005, 0.055, 0.10), fade);
             if (coverMode > 0.5) {
@@ -131,6 +149,8 @@ export function createPanelMaterial(flowTexture: Texture) {
               glass += water * mix(vec3(1.0), tint, 0.22) * (0.48 + bevel * 0.22) * (1.0 - contentFlow.y * 0.46);
             }
             glass += vec3(0.03, 0.038, 0.045) * moving * (0.2 + bevel);
+            // Dim the resting glass while keeping the cursor and passing beams bright.
+            glass *= 1. - dim * (1. - flow);
             glass += cyan * flow * (0.4 + bevel * 0.45 + rim * 0.35);
             color = mix(color, glass, mask);
           }

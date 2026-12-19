@@ -39,15 +39,16 @@ export function stepChapterScroll(current: number, target: number, dt: number, h
   return next === goal ? edge : current + next * height;
 }
 
-// The gallery is the only internal stop between Projects and Experience.
-export const galleryStop = SITE_SECTIONS.findIndex(section => section.slug === "projects") + 1;
-export const scrollSteps = SITE_SECTIONS.length;
+const aboutStops = 3;
+export const galleryStop = SITE_SECTIONS.findIndex(section => section.slug === "projects") + aboutStops + 1;
+export const scrollSteps = SITE_SECTIONS.length + aboutStops;
 export function scrollStop(step: number, distance: number) {
   return Math.round(step * distance / scrollSteps);
 }
 
 export function chapterScrollStop(index: number, distance: number) {
-  return scrollStop(index >= galleryStop ? index + 1 : index, distance);
+  const step = index === 0 ? 0 : index + aboutStops;
+  return scrollStop(step >= galleryStop ? step + 1 : step, distance);
 }
 
 export function chapterScrollBoundary(rendered: number, distance: number, direction: -1 | 1) {
@@ -83,6 +84,43 @@ function smoothProgress(progress: number) {
   return t * t * (3 - 2 * t);
 }
 
+export function easeBetween(start: number, end: number, position: number) {
+  return smoothProgress((position - start) / (end - start));
+}
+
+export function opposingBeamEdge(phase: number) {
+  return .66 * (2 * phase - 1);
+}
+
+export function chapterBeamEdge(frame: ReturnType<typeof aboutFrame>, aspect: number) {
+  const distance = Math.abs(frame.sweep);
+  if (frame.copyIndex < 0) return opposingBeamEdge(1) * distance;
+  // Leave room for the outer strand offset and one beam radius at each turn.
+  const limit = Math.max(0, .5 - .04 - .061 / Math.sqrt(aspect));
+  return limit * Math.sin(distance * Math.PI / 2);
+}
+
+const aboutExit = .44;
+const projectsWaveStart = .70;
+
+export function aboutFrame(about: number, reduced: boolean) {
+  const phase = reduced ? Math.round(about) : about;
+  // Once the last copy clears, reverse the dive and open the beams from the centre.
+  const exitStart = aboutStops + aboutExit;
+  if (phase >= exitStart) {
+    const rise = Math.min(1, (phase - exitStart) / (projectsWaveStart - aboutExit));
+    const lightPhase = 1 - rise;
+    return { lightPhase, beamMix: easeBetween(0, .1, lightPhase), sweep: -rise,
+      copyIndex: -1, surfacing: rise < 1 };
+  }
+  // Positive sweep reveals the next block, negative sweep clears it.
+  const exit = (phase - aboutStops) / aboutExit;
+  const sweep = phase < aboutStops ? 2 * (phase % 1) - 1 : exit - 1;
+  const lightPhase = phase <= aboutStops ? phase : aboutStops + exit;
+  return { lightPhase, beamMix: easeBetween(0, .1, phase), sweep,
+    copyIndex: Math.round(phase) - 1, surfacing: false };
+}
+
 export const CHAPTER_SNAP_IDLE_MS = 380;
 export const CHAPTER_WHEEL_SECONDS = 1.15;
 export const CHAPTER_SNAP_SECONDS = 1.1;
@@ -98,7 +136,7 @@ export function chapterSnapEasing(progress: number) {
 export function chapterSnapTarget(top: number, distance: number) {
   const { step, progress } = portfolioFlow(top, distance);
   if (progress === 0 || progress === 1) return;
-  if (step === galleryStop - 1 || step === galleryStop) {
+  if (step <= galleryStop) {
     return scrollStop(step + Number(progress >= .5), distance);
   }
   if (progress >= 0.01 && progress <= 0.3) return scrollStop(step, distance);
@@ -113,13 +151,15 @@ export function portfolioFlow(top: number, distance: number, backward = false) {
   const entering = step === galleryStop - 1;
   const leaving = step === galleryStop;
   const gallery = entering ? progress : leaving ? 1 - progress : 0;
-  const lower = step >= galleryStop ? step - 1 : step;
-  const upper = entering ? lower : lower + 1;
-  // Let the J open onto the backdrop before the same wave crosses both titles.
-  const waveProgress = entering ? 0 : leaving ? Math.max(0, (progress - .2) / .8) : progress;
+  const about = step <= aboutStops ? step + progress : 0;
+  const lower = Math.max(0, step - aboutStops - Number(step >= galleryStop));
+  const upper = entering || step < aboutStops ? lower : lower + 1;
+  // Restore ABOUT ME before the same travelling wave changes both title and palette.
+  const delay = step === aboutStops ? projectsWaveStart : leaving ? .2 : 0;
+  const waveProgress = lower === upper ? 0 : Math.max(0, (progress - delay) / (1 - delay));
   const blend = smoothProgress(progress) * (upper - lower);
   return {
-    step, gallery, waveProgress,
+    step, about, gallery, waveProgress,
     section: progress >= .5 ? upper : lower,
     position: lower + blend,
     travel: lower + progress * (upper - lower),

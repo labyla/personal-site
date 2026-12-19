@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CHAPTER_SNAP_IDLE_MS, CHAPTER_SNAP_SECONDS, CHAPTER_WHEEL_SECONDS, chapterScrollStop, chapterSnapEasing, chapterSnapTarget, chapterWheelEasing, portfolioFlow, portfolioVisibility, sectionFromHash, sectionScrollTarget } from "./portfolio-navigation.ts";
-import { chapterScrollIntent, restorePortfolioScroll, stepChapterScroll } from "./portfolio-navigation.ts";
+import { aboutFrame, chapterBeamEdge, opposingBeamEdge, chapterScrollIntent, restorePortfolioScroll, stepChapterScroll } from "./portfolio-navigation.ts";
 import { PROJECT_STUDIES, projectStudyOrder } from "./project-studies-data.ts";
 import { studyEntryPose, studyNeighbourDrop, studyPortraitHeight } from "./project-study-entry.ts";
 import { projectBookFrame, projectBookOrders } from "./project-book-motion.ts";
@@ -84,14 +84,98 @@ test("full-viewport chapter banners align to the viewport origin", () => {
   assert.equal(sectionScrollTarget(4200, 3000), 3000);
 });
 
-test("the ribbon poses blend independently of the content wave in both directions", () => {
-  const distance = 3200;
-  const points = [0, 200, 400, 600, 800, 1200, 1600, 2000, 2400, 2800, 3200];
+test("absorption switches blocks at the centre of each light pass and ends before Projects", () => {
+  for (let i = 0; i < 3; i++) {
+    assert.equal(aboutFrame(i + .25, false).copyIndex, i - 1);
+    assert.equal(aboutFrame(i + .25, false).sweep, -.5);
+    const centre = aboutFrame(i + .5, false);
+    assert.equal(centre.sweep, 0);
+    assert.equal(centre.lightPhase, i + .5);
+    assert.equal(centre.copyIndex, i);
+    assert.equal(aboutFrame(i + .75, false).copyIndex, i);
+    assert.equal(aboutFrame(i + .75, false).sweep, .5);
+    assert.equal(aboutFrame(i + .75, true).sweep, -1);
+  }
+  assert.equal(aboutFrame(3.43, false).copyIndex, 2);
+  assert.equal(aboutFrame(3.44, false).copyIndex, -1);
+});
+
+test("beam cores turn inside both edges without jumping at reading stops", () => {
+  for (const aspect of [390 / 844, 1, 16 / 9, 21 / 9]) {
+    const edge = phase => chapterBeamEdge(aboutFrame(phase, false), aspect);
+    for (const stop of [1, 2, 3]) {
+      assert.ok(edge(stop) > .3);
+      assert.ok(edge(stop) + .04 + .061 / Math.sqrt(aspect) <= .5 + 1e-12);
+      assert.ok(Math.abs(edge(stop) - edge(stop - .001)) < .00001);
+      assert.ok(Math.abs(edge(stop) - edge(stop + .001)) < .00001);
+      assert.equal(edge(stop - .5), 0);
+    }
+    assert.equal(edge(3.44), 0);
+  }
+});
+
+test("one continuous light field covers every reading stop and handoff", () => {
+  assert.equal(opposingBeamEdge(.5), 0);
+  assert.equal(aboutFrame(0, false).beamMix, 0);
+  for (const phase of [.1, .5, .92, 1, 1.5, 2, 2.5, 3, 3.44]) {
+    assert.equal(aboutFrame(phase, false).beamMix, 1);
+  }
+  assert.ok(Math.abs(aboutFrame(3.687, false).beamMix - .5) < 1e-12);
+  assert.equal(aboutFrame(4, false).beamMix, 0);
+});
+
+test("the last caption clears before ABOUT ME returns from the centre", () => {
+  for (const phase of [3, 3.11, 3.22, 3.33, 3.439]) {
+    const frame = aboutFrame(phase, false);
+    assert.ok(Math.abs(frame.lightPhase - (4 + frame.sweep)) < 1e-12);
+    assert.equal(frame.surfacing, false);
+    assert.equal(frame.copyIndex, 2);
+  }
+  for (const rise of [0, .1, .25, .5, .75, .9, 1]) {
+    const frame = aboutFrame(3.44 + .26 * rise, false);
+    assert.equal(frame.copyIndex, -1);
+    assert.ok(Math.abs(frame.lightPhase - (1 - rise)) < 1e-12);
+    assert.ok(Math.abs(frame.sweep + rise) < 1e-12);
+    assert.equal(frame.surfacing, rise < 1);
+  }
+});
+
+test("the reversible Projects wave starts only after ABOUT ME is fully restored", () => {
+  for (let top = 2400; top <= 3200; top += 8) {
+    const forward = portfolioFlow(top, 5600);
+    const reverse = portfolioFlow(top, 5600, true);
+    const expected = top === 3200 ? 0 : Math.max(0, (top - 2960) / 240);
+    assert.ok(Math.abs(forward.waveProgress - expected) < 1e-12);
+    assert.equal(reverse.waveProgress, forward.waveProgress);
+    if (top >= 2960) {
+      const frame = aboutFrame(forward.about, false);
+      assert.equal(frame.beamMix, 0);
+      assert.equal(frame.copyIndex, -1);
+    }
+    assert.deepEqual(aboutFrame(forward.about, false), aboutFrame(reverse.about, false));
+  }
+  assert.ok(portfolioFlow(4400, 5600).waveProgress > 0);
+  assert.ok(portfolioFlow(5200, 5600).waveProgress > 0);
+});
+
+test("reduced motion holds each text and its background at the nearest stop", () => {
+  for (const phase of [.2, .8, 1.4, 1.7, 2.8, 3.6]) {
+    assert.deepEqual(aboutFrame(phase, true), aboutFrame(Math.round(phase), false));
+  }
+});
+
+test("three reversible About stops keep the About palette until the Projects exit", () => {
+  const distance = 5600;
+  const points = [0, 800, 1600, 2400, 2600, 2800, 3000, 3200];
   const frames = points.map(top => portfolioFlow(top, distance));
   assert.deepEqual([...points].reverse().map(top => portfolioFlow(top, distance)), [...frames].reverse());
-  assert.deepEqual(frames.slice(0, 5).map(frame => frame.blend), [0, 0.15625, 0.5, 0.84375, 0]);
-  assert.equal(frames[2].progress, 0.5);
-  assert.equal(frames.at(-1).blend, 1);
+  assert.deepEqual(frames.map(f => f.about), [0, 1, 2, 3, 3.25, 3.5, 3.75, 0]);
+  assert.deepEqual(frames.map(f => f.blend), [0, 0, 0, 0, .15625, .5, .84375, 0]);
+  assert.ok(frames.slice(0, 4).every(f => f.section === 0 && f.waveProgress === 0));
+  for (const stop of [800, 1600, 2400]) {
+    assert.equal(chapterSnapTarget(stop - 350, distance), stop);
+    assert.equal(chapterSnapTarget(stop + 350, distance), stop);
+  }
   for (const extent of [distance, 2161, 1267]) {
     for (let index = 0; index < 4; index++) {
       const stop = chapterScrollStop(index, extent);
@@ -114,16 +198,16 @@ test("wheel easing and settling use the reference timing and leave the middle al
   assert.equal(chapterSnapEasing(0), 0);
   assert.equal(chapterSnapEasing(0.5), 0.9375);
   assert.equal(chapterSnapEasing(1), 1);
-  assert.equal(chapterSnapTarget(199, 3200), 0);
-  assert.equal(chapterSnapTarget(400, 3200), undefined);
-  assert.equal(chapterSnapTarget(601, 3200), 800);
-  assert.equal(chapterSnapTarget(800, 3200), undefined);
+  assert.equal(chapterSnapTarget(4999, 5600), 4800);
+  assert.equal(chapterSnapTarget(5200, 5600), undefined);
+  assert.equal(chapterSnapTarget(5401, 5600), 5600);
+  assert.equal(chapterSnapTarget(5600, 5600), undefined);
 });
 
 test("gallery has a reversible stop after Projects without shifting public anchor identities", () => {
-  const distance = 3200;
-  assert.deepEqual([0, 1, 2, 3].map(index => chapterScrollStop(index, distance)), [0, 800, 2400, 3200]);
-  const points = [800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400];
+  const distance = 5600;
+  assert.deepEqual([0, 1, 2, 3].map(index => chapterScrollStop(index, distance)), [0, 3200, 4800, 5600]);
+  const points = [3200, 3400, 3600, 3800, 4000, 4200, 4400, 4600, 4800];
   for (const backward of [false, true]) {
     const frames = points.map(top => portfolioFlow(top, distance, backward));
     assert.deepEqual(frames.map(f => f.gallery), [0, .25, .5, .75, 1, .75, .5, .25, 0]);
@@ -134,16 +218,16 @@ test("gallery has a reversible stop after Projects without shifting public ancho
     assert.equal(frames.at(-1).section, 2);
     assert.equal(frames.at(-1).position, 2);
   }
-  assert.equal(chapterSnapTarget(1100, distance), 800);
-  assert.equal(chapterSnapTarget(1300, distance), 1600);
-  assert.equal(chapterSnapTarget(1800, distance), 1600);
-  assert.equal(chapterSnapTarget(2200, distance), 2400);
+  assert.equal(chapterSnapTarget(3500, distance), 3200);
+  assert.equal(chapterSnapTarget(3700, distance), 4000);
+  assert.equal(chapterSnapTarget(4200, distance), 4000);
+  assert.equal(chapterSnapTarget(4600, distance), 4800);
 });
 
 test("the front takes the destination color in either scroll direction", () => {
-  for (const [top, forward, backward] of [[400, 1, 0], [1200, 1, 1], [2000, 2, 1], [2800, 3, 2]]) {
-    assert.equal(portfolioFlow(top, 3200).waveTarget, forward);
-    assert.equal(portfolioFlow(top, 3200, true).waveTarget, backward);
+  for (const [top, forward, backward] of [[2800, 1, 0], [3600, 1, 1], [4400, 2, 1], [5200, 3, 2]]) {
+    assert.equal(portfolioFlow(top, 5600).waveTarget, forward);
+    assert.equal(portfolioFlow(top, 5600, true).waveTarget, backward);
   }
 });
 
@@ -182,7 +266,7 @@ test("the inactive gallery retains its study order and portrait poses", () => {
 });
 
 test("continuous input discards overshoot until arrival and then accepts only the new delta", () => {
-  for (const stops of [[0, 800, 1600, 2400, 3200], [0, 1601, 3201, 4802, 6402]]) {
+  for (const stops of [[0, 800, 1600, 2400, 3200, 4000, 4800, 5600], [0, 915, 1829, 2744, 3658, 4573, 5487, 6402]]) {
     const distance = stops.at(-1);
     for (const direction of [1, -1]) {
       const path = direction > 0 ? stops : stops.toReversed();
@@ -200,7 +284,7 @@ test("continuous input discards overshoot until arrival and then accepts only th
 });
 
 test("reversing direction cancels the old target immediately", () => {
-  assert.equal(chapterScrollIntent(-20, 800, 500, 3200), 480);
-  assert.equal(chapterScrollIntent(20, 800, 950, 3200), 970);
-  assert.equal(chapterScrollIntent(20, 650, 500, 3200), 670);
+  assert.equal(chapterScrollIntent(-20, 800, 500, 5600), 480);
+  assert.equal(chapterScrollIntent(20, 800, 950, 5600), 970);
+  assert.equal(chapterScrollIntent(20, 650, 500, 5600), 670);
 });
